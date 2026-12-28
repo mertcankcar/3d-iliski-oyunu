@@ -33,7 +33,7 @@
       100% { opacity: 0; transform: translateY(-12px); }
     }
     .delta-anim {
-      animation: floatDelta 1.5s ease-out forwards;
+      animation: floatDelta 1.7s ease-out forwards;
     }
   </style>
 </head>
@@ -45,13 +45,13 @@
   <!-- 3D WebGL Karakterler Canvas -->
   <canvas id="gl-canvas" class="fixed inset-0 w-full h-full z-10"></canvas>
 
-  <!-- Üst HUD: Seviye + İlişki & Huzur Barları -->
-  <header class="fixed top-0 left-0 right-0 z-30 px-3 sm:px-5 pt-3 pb-2 space-y-2 pointer-events-none">
+  <!-- Üst HUD: Seviye + 3 Zorlu Denge Barı -->
+  <header class="fixed top-0 left-0 right-0 z-30 px-3 sm:px-5 pt-2.5 pb-1.5 space-y-2 pointer-events-none">
     <div class="flex items-center justify-between gap-2">
       <div class="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs">
         <span id="level-badge" class="font-semibold text-white">Seviye 1 / 50</span>
         <span class="text-white/35">•</span>
-        <span id="scene-label" class="text-white/75 truncate max-w-[125px] sm:max-w-xs">Yağmurlu Kafe</span>
+        <span id="scene-label" class="text-white/75 truncate max-w-[120px] sm:max-w-xs">Yağmurlu Kafe</span>
       </div>
 
       <div class="pointer-events-auto flex items-center gap-1.5">
@@ -61,356 +61,473 @@
       </div>
     </div>
 
-    <!-- İstatistik Barları -->
-    <div class="grid grid-cols-2 gap-2 max-w-md mx-auto">
-      <div class="px-2.5 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/12">
-        <div class="flex items-center justify-between text-[11px] mb-1">
-          <span class="text-rose-300 font-medium">❤️ İlişki Bağı</span>
-          <span id="bond-val" class="font-mono text-white/90">60%</span>
+    <!-- 3 Kritik İstatistik: Bağ, Huzur, Ekonomi -->
+    <div class="grid grid-cols-3 gap-1.5 max-w-md mx-auto">
+      <div class="px-2 py-1.5 rounded-xl bg-black/55 backdrop-blur-md border border-white/12">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] mb-1">
+          <span class="text-rose-300 font-medium">❤️ Bağ</span>
+          <span id="bond-val" class="font-mono text-white/90">55%</span>
         </div>
         <div class="h-1.5 rounded-full bg-white/15 overflow-hidden">
-          <div id="bond-bar" class="h-full bg-rose-400 transition-all duration-400" style="width: 60%"></div>
+          <div id="bond-bar" class="h-full bg-rose-400 transition-all duration-400" style="width: 55%"></div>
         </div>
       </div>
 
-      <div class="px-2.5 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/12">
-        <div class="flex items-center justify-between text-[11px] mb-1">
-          <span class="text-amber-300 font-medium">⚡ Huzur & Güç</span>
-          <span id="peace-val" class="font-mono text-white/90">60%</span>
+      <div class="px-2 py-1.5 rounded-xl bg-black/55 backdrop-blur-md border border-white/12">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] mb-1">
+          <span class="text-amber-300 font-medium">⚡ Huzur</span>
+          <span id="peace-val" class="font-mono text-white/90">55%</span>
         </div>
         <div class="h-1.5 rounded-full bg-white/15 overflow-hidden">
-          <div id="peace-bar" class="h-full bg-amber-400 transition-all duration-400" style="width: 60%"></div>
+          <div id="peace-bar" class="h-full bg-amber-400 transition-all duration-400" style="width: 55%"></div>
+        </div>
+      </div>
+
+      <div class="px-2 py-1.5 rounded-xl bg-black/55 backdrop-blur-md border border-white/12">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] mb-1">
+          <span class="text-emerald-300 font-medium">💰 Geçim</span>
+          <span id="money-val" class="font-mono text-white/90">50%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-white/15 overflow-hidden">
+          <div id="money-bar" class="h-full bg-emerald-400 transition-all duration-400" style="width: 50%"></div>
         </div>
       </div>
     </div>
 
-    <div id="delta-toast" class="text-center text-xs font-semibold h-4"></div>
+    <div id="delta-toast" class="text-center text-[11px] font-semibold h-4"></div>
   </header>
 
-  <!-- Alt Sohbet Balonu ve Seçimler -->
+  <!-- Alt Sohbet Balonu ve Zorlu Seçimler -->
   <main class="fixed bottom-3 left-0 right-0 z-30 px-3 sm:px-5 flex flex-col items-center pointer-events-none">
-    <div id="dialogue-card" class="pointer-events-auto relative w-full max-w-md rounded-2xl bg-black/72 backdrop-blur-xl border border-white/20 p-4 shadow-2xl pop-in">
+    <div id="dialogue-card" class="pointer-events-auto relative w-full max-w-md rounded-2xl bg-black/75 backdrop-blur-xl border border-white/20 p-3.5 sm:p-4 shadow-2xl pop-in">
       <div class="flex items-center justify-between gap-2 mb-1.5">
         <span id="speaker-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30">
           Sen
         </span>
-        <span class="text-[11px] text-white/45">360° için sürükle</span>
+        <span class="text-[11px] text-white/45">Her seçimin bedeli var • 360°</span>
       </div>
 
-      <p id="story-text" class="text-sm leading-relaxed text-white/95 min-h-[3.2rem] cursor-pointer"></p>
+      <p id="story-text" class="text-[13px] sm:text-sm leading-relaxed text-white/95 min-h-[3rem] cursor-pointer"></p>
 
       <!-- Seçim Butonları -->
-      <div id="choices-box" class="mt-3 space-y-2"></div>
+      <div id="choices-box" class="mt-2.5 space-y-1.5"></div>
     </div>
   </main>
 
   <script>
     // =========================================================
-    // 1. 50 SEVİYELİK İNTERAKTİF İLİŞKİ HİKAYESİ
+    // 1. 50 SEVİYELİK GERÇEK İKİLEMLER (BEDELLİ SEÇİMLER)
     // =========================================================
-    const RAW_LEVELS = [
+    // Kural: Kolay "hepsi +" seçimler yok! Bir şeyi kazanırken başka bir şeyden feda edersin.
+    // Herhangi bir bar %0'a düşerse erken KÖTÜ SON!
+    const LEVELS = [
       // PERDE 1: İLK KIVILCIM VE GERÇEK HAYAT (1-10)
       {
         scene: "Yağmurlu Kafe", mode: "rain", speaker: "both",
-        text: "Dışarıda bardaktan boşalırcasına yağmur var. Defne masanın karşısında titriyor, cebindeki son parayla sadece bir kahve alabiliyorsun.",
-        c1: { label: "Tek kahve söyle, ellerini ısıtması için ona uzat", bond: 6, peace: -2, reply: "Defne gülümseyip bardağı iki eliyle kavradı: 'Seninle tek bardak bile yeter.'" },
-        c2: { label: "Param az diyerek çabucak kalkmayı teklif et", bond: -6, peace: 3, reply: "Defne biraz bozuldu ama belli etmemeye çalışıp çantasını topladı." }
+        text: "Dışarıda fırtına var. Defne üşümüş ama cebinde sadece eve dönüş yol paran ve tek kahve parası kaldı.",
+        choices: [
+          { label: "Son parayla ona sıcak kahve al, eve 45 dk yürü", bond: 8, peace: -6, money: -6, reply: "Defne ısındı ve çok mutlu oldu ama sen sırılsıklam yürürken titredin." },
+          { label: "Paranı koru: 'Hemen kalkalım, yağmur artıyor' de", bond: -7, peace: 2, money: 5, reply: "Cebindeki son parayı korudun ama Defne'nin yüzündeki soğukluğu hissettin." },
+          { label: "Kredi kartından borçla iki kahve ve tatlı söyle", bond: 6, peace: -3, money: -10, reply: "O an harika geçti ama ertesi gün gelen ekstre uyarısı mideni büktü." }
+        ]
       },
       {
         scene: "Gece Masası", mode: "room", speaker: "me",
-        text: "İşten çok geç döndün. Yarın sabah önemli bir sunumun var ama Defne sana sesli mesaj atmış: 'Çok yalnız hissediyorum, konuşabilir miyiz?'",
-        c1: { label: "Uykundan feragat et, 20 dakika görüntülü ara", bond: 7, peace: -5, reply: "Yorgunluğuna değdi; sesini duyunca rahatlayıp uyuyakaldı." },
-        c2: { label: "'Yarın konuşalım, işim var' yazıp kapat", bond: -7, peace: 5, reply: "Sabah uyandığında sadece soğuk bir 'Günaydın' mesajı vardı." }
+        text: "Yarın sabah terfi veya zam getirebilecek kritik bir sunumun var. Saat 01:30 ve Defne ağlayarak arıyor: 'Çok kötüyüm, konuşmamız lazım.'",
+        choices: [
+          { label: "Sunumu bırak, sabaha kadar Defne'yi dinle", bond: 10, peace: -8, money: -8, reply: "Defne toparlandı ama sabah sunumda uykusuzluktan tökezledin, fırsat kaçtı." },
+          { label: "'10 dakikam var' deyip hızlıca teselli et, sunuma dön", bond: -4, peace: -4, money: 6, reply: "Sunumu kurtardın ama Defne geçiştirildiğini düşünüp kırıldı." },
+          { label: "Telefonu açma, sabah 'Uyuyakalmışım' diye yalan söyle", bond: -11, peace: 5, money: 8, reply: "İşte parladın ama yalanın ağırlığı ve Defne'nin soğuk mesajı gününü zehir etti." }
+        ]
       },
       {
         scene: "Otobüs Durağı", mode: "tram", speaker: "her",
-        text: "Defne: 'Bazen gelecekten çok korkuyorum. İkimiz de sürekli koşuşturuyoruz, birbirimize ne zaman vakit ayıracağız?'",
-        c1: { label: "'Bu fırtına geçici, elini bırakmayacağım' de", bond: 6, peace: 2, reply: "Gözleri doldu ama başını omzuna yaslayıp derin bir nefes aldı." },
-        c2: { label: "'Abartma, herkes böyle yaşıyor' diyerek geçiştir", bond: -8, peace: -2, reply: "Defne sustu ve yol boyunca camdan dışarı baktı." }
+        text: "Defne: 'Sürekli gelecek kaygısı yaşıyorsun. Yanımdayken bile aklın işte. Ben senin önceliğin miyim yoksa yükün mü?'",
+        choices: [
+          { label: "'İkisi de değil, senin için savaşıyorum' deyip gerçeği anlat", bond: 5, peace: -5, money: 2, reply: "Sert ama dürüst konuşman onu sarstı; biraz durgunlaştı ama anladı." },
+          { label: "Hak ver, hafta sonu iş telefonunu kapatma sözü ver", bond: 8, peace: 4, money: -7, reply: "Defne rahatladı ama hafta sonu kaçırdığın acil iş yüzünden uyarı aldın." },
+          { label: "'Beni anlamıyorsun, baskı yapma' diyerek çıkışıver", bond: -10, peace: -6, money: 3, reply: "Savunmaya geçtin; durakta buz gibi bir sessizlik oldu." }
+        ]
       },
       {
         scene: "Küçük Mutfak", mode: "room", speaker: "both",
-        text: "Birlikte makarna yaparken yanlışlıkla tuzluğu devirdin, yemek mahvoldu. İkiniz de açsınız ve saat gece 11.",
-        c1: { label: "Gülüp geç, tost yapıp şakalaşmaya başla", bond: 5, peace: 5, reply: "Kriz bir anda kahkahaya dönüştü; en güzel akşam yemeği oldu." },
-        c2: { label: "Kendi kendine sinirlenip sessizliğe gömül", bond: -4, peace: -6, reply: "Ortam gerildi, Defne masayı sessizce toplamaya koyuldu." }
+        text: "Evde elektrik faturası son ödeme gününde. Aynı akşam Defne'nin en yakın arkadaşının doğum günü var ve hediye almanız şart.",
+        choices: [
+          { label: "Faturayı geciktir, faizi göze alıp güzel bir hediye al", bond: 7, peace: -5, money: -9, reply: "Akşam mahcup olmadınız ama ertesi gün gecikme zammıyla yüzleştin." },
+          { label: "Faturayı öde, 'Hastayım' deyip buluşmayı iptal et", bond: -8, peace: 4, money: 6, reply: "Faturalar ödendi ama Defne yalnız gittiği için sana içerledi." },
+          { label: "Defne'ye parasız olduğunu açıkla, ucuz/el yapımı hediye götür", bond: 4, peace: -7, money: 3, reply: "Dürüstlük bağınızı korudu ama ortamda kendini çok ezik hissettin." }
+        ]
       },
       {
-        scene: "Arkadaş Buluşması", mode: "cinema", speaker: "her",
-        text: "Defne'nin arkadaşları pahalı bir mekana gitmiş. Hesap yüksek gelince herkes kendi payını ödüyor ama senin kartın limit uyarısı veriyor.",
-        c1: { label: "Defne'ye dürüstçe fısılda, durumu saklama", bond: 6, peace: -2, reply: "Defne elini sıkıp 'Hiç sorun değil, hallederiz' diyerek destek oldu." },
-        c2: { label: "Gurur yapıp başka karttan borçla öde", bond: -2, peace: -8, reply: "Akşam kurtuldu ama ertesi gün ekstre stresi uykularını kaçırdı." }
+        scene: "Arkadaş Ortamı", mode: "cinema", speaker: "her",
+        text: "Lüks mekanda Defne'nin eski bir tanıdığı masada sürekli kendi arabasından ve kazancından bahsedip sana üstten bakıyor.",
+        choices: [
+          { label: "Sabret, gülümse ve hiç tartışmaya girme", bond: 3, peace: -9, money: 2, reply: "Olay çıkmadı ama bütün gece kendi içine atıp sinirden dişini sıktın." },
+          { label: "Ağzının payını verip masadaki havayı boz", bond: -6, peace: 4, money: 0, reply: "İçin soğudu ama Defne 'Arkadaşlarımın yanında rezil olduk' dedi." },
+          { label: "Hesabı beklemeden 'Biz kalkalım' deyip Defne'yi çıkar", bond: -4, peace: -2, money: 4, reply: "Erken kalktınız, yol boyunca neden böyle davrandığını tartıştınız." }
+        ]
       },
       {
-        scene: "Sisli İskele", mode: "pier", speaker: "me",
-        text: "Ailen seni arayıp 'Önce işini yoluna koy, ilişki sonra gelir' diye baskı yapıyor. Defne ise yan bankta seni bekliyor.",
-        c1: { label: "Ailene sınır koy: 'Defne benim hayatımın parçası'", bond: 7, peace: -3, reply: "İçin biraz burkulsa da Defne'nin yanına dimdik döndün." },
-        c2: { label: "Aileni onaylayıp Defne'ye soğuk davran", bond: -8, peace: -4, reply: "Defne bir şeylerin ters gittiğini hemen anladı ve mesafe koydu." }
+        scene: "Aile Baskısı", mode: "pier", speaker: "me",
+        text: "Baban aradı: 'Kendi ayakların üstünde durmadan kızın vaktini çalma, önce borçlarını bitir.' Defne ise evlilikten bahsetmeye başladı.",
+        choices: [
+          { label: "Babana karşı çık, Defne'ye 'Seninleyim' de", bond: 8, peace: -6, money: -3, reply: "Ailenle aran açıldı ama Defne'nin gözünde güven tazeledin." },
+          { label: "Defne'ye 'Biraz beklemeliyiz, şartlarım hazır değil' de", bond: -7, peace: -3, money: 6, reply: "Mantıklı konuştun ama Defne 'Beni oyalıyor musun?' diye sordu." },
+          { label: "Ailenden borç isteyip hızlıca adım atmaya çalış", bond: 4, peace: -9, money: -4, reply: "Ailenin minneti ve sürekli müdahalesi omzuna ağır bir yük bindirdi." }
+        ]
       },
       {
         scene: "Sınav Sabahı", mode: "sunrise", speaker: "her",
-        text: "Defne'nin çok önemli bir sunumu/sınavı var ve panik atak geçiriyor: 'Ya yapamazsam?'",
-        c1: { label: "Onunla birlikte nefes egzersizi yap, motive et", bond: 6, peace: 4, reply: "Sakinleşti ve sana sarılıp 'İyi ki varsın' dedi." },
-        c2: { label: "'Benim de işim var, odaklanmalısın' deyip çık", bond: -7, peace: 2, reply: "Sınava morali bozuk girdi, akşam sana kırgın olduğunu söyledi." }
+        text: "Defne'nin kritik sınavı var, çok panik. Aynı saatte senin de ek gelir getirecek serbest iş teslimin var.",
+        choices: [
+          { label: "Ek işi iptal et, Defne'yi sınava kadar götürüp bekle", bond: 9, peace: 2, money: -10, reply: "Defne harika geçti ama müşteriyi kaybettiğin için o ayın geliri düştü." },
+          { label: "Kısa bir mesaj atıp işini teslim et", bond: -7, peace: -3, money: 8, reply: "Parayı kazandın ama Defne kapıda tek başına beklerken çok ağlamış." }
+        ]
       },
       {
-        scene: "Trafik Sıkışıklığı", mode: "rain", speaker: "both",
-        text: "Yıldönümü için sözleştiğiniz yere metro arızası yüzünden 45 dakika geç kaldın. Defne kapıda ıslanmış bekliyor.",
-        c1: { label: "Bahane üretmeden sarıl ve samimiyetle özür dile", bond: 5, peace: 2, reply: "Öfkesi sarıldığın an eridi: 'Bir daha haber ver yeter.'" },
-        c2: { label: "Belediyeye ve trafiğe söylenip suçu dışarı at", bond: -5, peace: -4, reply: "Gece boyunca gerginlik devam etti." }
+        scene: "Trafik & Geç Kalma", mode: "rain", speaker: "both",
+        text: "Yıldönümü yemeğine işten çıkamadığın için 1 saat geç kaldın. Defne restoranda tek başına oturmuş, garsonlar bile acıyarak bakıyor.",
+        choices: [
+          { label: "Suçlulukla tüm hesabı öde ve kendini affettirmeye çalış", bond: 6, peace: -4, money: -9, reply: "Buzlar eridi ama cüzdanın o gece tamamen boşaldı." },
+          { label: "'İşimi kaybetseydim daha mı iyiydi?' diye tepki göster", bond: -11, peace: -7, money: 4, reply: "Haklıydın belki ama yanlış cümle geceyi mahvetti." }
+        ]
       },
       {
         scene: "Yıldızlı Balkon", mode: "stars", speaker: "her",
-        text: "Defne: 'Sence 5 yıl sonra nerede olacağız? Bazen hayallerimiz uyuşmuyor gibi hissediyorum.'",
-        c1: { label: "Ortak hayallerinizi konuşup plan yap", bond: 7, peace: 4, reply: "Gece yarısına kadar küçük bir deftere hayallerinizi yazdınız." },
-        c2: { label: "'Şimdiden 5 yıl sonrasını düşünemem' de", bond: -6, peace: -1, reply: "Defne iç çekti ve konuyu kapattı." }
+        text: "Defne: 'Sence 3 yıl sonra nerede olacağız? Ben artık belirsizlikten yoruldum.'",
+        choices: [
+          { label: "Gerçekçi ol: 'Önümüzdeki 2 yıl çok sıkı çalışacağız, lüks yok'", bond: 3, peace: -4, money: 6, reply: "Ayakların yere basıyor ama romantizmden uzak cevap onu biraz ürküttü." },
+          { label: "Büyük sözler ver: 'Merak etme, yakında her şey harika olacak'", bond: 7, peace: -6, money: -4, reply: "O an mutlu oldu ama tutamayacağın sözlerin stresi sırtına bindi." }
+        ]
       },
       {
-        scene: "Ay Sonu Hesabı", mode: "room", speaker: "me",
-        text: "Kira, faturalar derken bu ay tatil planınız iptal oldu. Defne çok hevesliydi.",
-        c1: { label: "Evde mum ışığında ucuz ama özel bir gece hazırla", bond: 8, peace: 3, reply: "Defne gözyaşlarıyla güldü: 'Otelden bin kat daha güzel.'" },
-        c2: { label: "Hiçbir şey yapma, 'Param yok' deyip yat", bond: -7, peace: -5, reply: "O gece ikiniz de sırtınızı dönüp uyudunuz." }
+        scene: "Ay Sonu Krizi", mode: "room", speaker: "me",
+        text: "10. Bölüm: Kira arttı, maaşın yetmiyor. Ya ikinci bir akşam işi bulacaksın ya da ortak harcamalardan tamamen kısacaksın.",
+        choices: [
+          { label: "Gece kuryelik/ek iş al (Defne'yle görüşme süresi yarıya düşer)", bond: -8, peace: -8, money: 14, reply: "Cebine para girdi ama yorgunluktan gözlerin kapanıyor, Defne'ye vakit kalmıyor." },
+          { label: "Dışarı çıkmayı sıfırla, tüm lüksleri kes", bond: -4, peace: -5, money: 7, reply: "Bütçe biraz nefes aldı ama ikiniz de dört duvar arasında bunaldınız." },
+          { label: "Borç alıp düzeni bozmamaya çalış", bond: 5, peace: -6, money: -12, reply: "Kısa vadede huzur korundu ama borç dağı büyümeye başladı." }
+        ]
       },
 
       // PERDE 2: GEÇİM DERDİ VE ZAMAN BASKISI (11-20)
       {
-        scene: "Ofis / Çalışma Masası", mode: "room", speaker: "me",
-        text: "Patronun hafta sonu ekstra mesai istiyor. Defne ile aylardır ilk kez Pazar pikniği yapacaktınız.",
-        c1: { label: "Defne'ye durumu anlat, Cumartesi akşamı telafi sözü ver", bond: 3, peace: 4, reply: "Anlayış gösterdi ama yüzündeki hayal kırıklığını gördün." },
-        c2: { label: "Son dakika iptal mesajı at ve telefonu sessize al", bond: -9, peace: -3, reply: "Pazar akşamı 12 cevapsız arama ve kırgın bir ses tonu buldun." }
+        scene: "Ofis Mesaisi", mode: "room", speaker: "me",
+        text: "Patronun Pazar günü ücretsiz mesai istiyor; 'Gelmeyenle yolları ayırırız' iması yaptı. Defne ise aylardır bu Pazar'ı bekliyor.",
+        choices: [
+          { label: "İşini riske atma, Pazar mesaiye git", bond: -9, peace: -5, money: 10, reply: "İşin güvende ama Defne 'Beni hep ikinci plana atıyorsun' dedi." },
+          { label: "Rest çek ve gitme, Defne ile Pazar'ı geçir", bond: 9, peace: 4, money: -12, reply: "Harika bir gün geçirdiniz ama Pazartesi iş yerinde kara listeye alındın." }
+        ]
       },
       {
         scene: "Rüzgarlı Sahil", mode: "pier", speaker: "her",
-        text: "Defne: 'Son zamanlarda sadece sorunlarını anlatıyorsun, benim günümün nasıl geçtiğini hiç sormuyorsun.'",
-        c1: { label: "Haklı olduğunu kabul et ve onu dinlemeye odaklan", bond: 8, peace: 2, reply: "Defne ilk kez gerçekten anlaşıldığını hissetti." },
-        c2: { label: "'Ben senin için çalışıyorum, nankörlük etme' de", bond: -12, peace: -6, reply: "Büyük bir kavga çıktı; günlerce birbirinize yazamadınız." }
+        text: "Defne: 'Sürekli sorunlarını anlatıyorsun, benim ruh halim hiç umrunda değilmiş gibi hissediyorum.'",
+        choices: [
+          { label: "Kendi derdini yut, sadece onu dinle", bond: 8, peace: -7, money: 0, reply: "Defne rahatladı ama sen kendi içindeki fırtınayı kimseye anlatamadın." },
+          { label: "'Benim omuzlarımdaki yükü bilmiyorsun!' diye patla", bond: -10, peace: -5, money: 2, reply: "İkiniz de birbirinizi anlamadan sahilden ayrıldınız." }
+        ]
       },
       {
-        scene: "Hastane Koridoru", mode: "lighthouse", speaker: "both",
-        text: "Aniden rahatsızlandın ve acilde serum alıyorsun. Defne işinden izin alıp koşa koşa yanına geldi.",
-        c1: { label: "Zayıf görünmekten çekinme, teşekkür edip elini tut", bond: 8, peace: 4, reply: "'Senin yanında güçlü olmak zorunda değilsin' dedi." },
-        c2: { label: "'Neden geldin, işinden olacaksın' diye çıkış", bond: -5, peace: -4, reply: "İyi niyetle geldiği için üzüldü ve sessizce köşeye oturdu." }
+        scene: "Acil Servis", mode: "lighthouse", speaker: "both",
+        text: "Yorgunluktan baygınlık geçirip acile kaldırıldın. Defne başında bekliyor. Doktor 'Stres ve uykusuzluk, 1 hafta istirahat şart' dedi.",
+        choices: [
+          { label: "Doktoru dinle, 1 hafta ücretsiz izin al", bond: 7, peace: 10, money: -13, reply: "Sağlığın ve ilişkin toparlandı ama maaştan büyük kesinti oldu." },
+          { label: "İzin alma, ertesi gün yine işe git", bond: -6, peace: -10, money: 8, reply: "Para kesilmedi ama bedenin ve Defne'nin sabrı tükenmek üzere." }
+        ]
       },
       {
         scene: "Eski Tramvay", mode: "tram", speaker: "her",
-        text: "Defne iş yerinde bir haksızlığa uğramış ve istifa etmeyi düşünüyor. Maddi olarak zorlanacağınızı biliyorsun.",
-        c1: { label: "'Arkandayım, gerekirse iki işte çalışırım' de", bond: 9, peace: -4, reply: "Defne'nin gözleri parladı: 'Seninle her zorluğa varım.'" },
-        c2: { label: "'Sakın istifa etme, bu devirde iş bulunmaz' diye bastır", bond: -6, peace: 3, reply: "Kendini yalnız hissetti ve konuşmayı kesti." }
+        text: "Defne iş yerinde mobbinge uğruyor ve istifa etmek istiyor. Senin tek maaşınla ikinizin geçinmesi neredeyse imkansız.",
+        choices: [
+          { label: "'Hemen çık, ben bir yolunu bulurum' de", bond: 10, peace: -6, money: -12, reply: "Defne sana hayran kaldı ama artık tüm evin yükü tek başına sırtında." },
+          { label: "'Yeni iş bulana kadar dişini sık, tek maaş yetmez' de", bond: -8, peace: -3, money: 8, reply: "Gerçekçiydin ama Defne 'Beni korumuyorsun' diyerek kırıldı." }
+        ]
       },
       {
         scene: "Karanlık Orman Yolu", mode: "forest", speaker: "me",
-        text: "Kafan çok dolu, tek başına yürüyüşe çıktın. Telefonun çalıyor, arayan Defne.",
-        c1: { label: "Aç ve 'Biraz bunaldım ama sesini duymak iyi geldi' de", bond: 6, peace: 4, reply: "Kısa ama iyileştirici bir sohbet oldu." },
-        c2: { label: "Meşgule at, sabaha kadar kimseyle konuşma", bond: -7, peace: -5, reply: "Meraktan uyuyamamış, sabah gözleri kıpkırmızıydı." }
+        text: "Arkadaşların hafta sonu ucuz bir kamp/kafa dağıtma planı yaptı. Defne ise 'Evde kalıp konuşalım' diyor.",
+        choices: [
+          { label: "Kafa dinlemek için arkadaşlarınla git", bond: -7, peace: 9, money: -3, reply: "Zihnin açıldı ama dönünce Defne'nin tribiyle uğraştın." },
+          { label: "Planı iptal et, evde kalıp Defne ile ilgilen", bond: 7, peace: -6, money: 2, reply: "Defne mutlu oldu ama senin içindeki bunalmışlık hissi arttı." }
+        ]
       },
       {
         scene: "Terk Edilmiş Çatı", mode: "rooftop", speaker: "both",
-        text: "Şehrin ışıklarına bakarken Defne eski bir korkusunu açtı: 'Ya bir gün benden sıkılırsan?'",
-        c1: { label: "Gözlerinin içine bakıp neden onu sevdiğini anlat", bond: 8, peace: 5, reply: "Rüzgar soğuktu ama kalbi sıcacık oldu." },
-        c2: { label: "'Saçmalama, böyle sorular sorma' deyip gül", bond: -6, peace: -2, reply: "Sorusu havada asılı kaldı, güvensizliği büyüdü." }
+        text: "Defne: 'Bazen bana sadece sorumluluktan dolayı katlanıyormuşsun gibi geliyor. Hala aşık mısın?'",
+        choices: [
+          { label: "İçini dök: 'Çok yorgunum ama senden başka evim yok'", bond: 8, peace: -3, money: 0, reply: "Kırılganlığın ikinizi de birbirine yaklaştırdı." },
+          { label: "'Aşk karın doyurmuyor, hayat mücadelesi veriyoruz' de", bond: -11, peace: 2, money: 4, reply: "Sert gerçeğin Defne'nin kalbini paramparça etti." }
+        ]
       },
       {
         scene: "Pazar Pazarı", mode: "sunrise", speaker: "her",
-        text: "Bütçeniz kısıtlı olduğu için ikinci el eşya bakıyorsunuz. Yanınızdan lüks giyimli eski bir tanıdığın geçiyor.",
-        c1: { label: "Utanma, Defne'nin elini daha sıkı tut ve selam ver", bond: 7, peace: 6, reply: "Defne senin bu özgüvenine ve doğallığına hayran kaldı." },
-        c2: { label: "Saklanmaya çalışıp Defne'nin elini bırak", bond: -9, peace: -6, reply: "Defne elini çekti: 'Benden mi utanıyorsun?'" }
+        text: "Alışverişte kredi kartın yetersiz bakiye verdi. Kasiyer yüksek sesle söyledi, arkadaki kuyruk size bakıyor.",
+        choices: [
+          { label: "Sakin kal, birkaç ürünü çıkarıp durumu toparla", bond: 3, peace: -8, money: 4, reply: "Utançtan yerin dibine girdin ama bütçeyi korudun." },
+          { label: "Defne'nin ödemesine izin ver", bond: -5, peace: -6, money: 6, reply: "Defne ödedi ama yol boyunca gururun yüzünden tek kelime edemedin." }
+        ]
       },
       {
         scene: "Gece Yarısı Mutfağı", mode: "room", speaker: "me",
-        text: "Unuttuğun bir fatura yüzünden elektrikler kesildi. Ev zifiri karanlık.",
-        c1: { label: "Feneri yak, gölge oyunu yapıp ortamı yumuşat", bond: 6, peace: 4, reply: "Karanlıkta bile kahkaha atmayı başardınız." },
-        c2: { label: "Sinirden kapıyı çarpıp dışarı çık", bond: -7, peace: -7, reply: "Defne karanlıkta tek başına ağlayarak bekledi." }
+        text: "Bozulan bilgisayarın veya telefonun tamiri için yüklü para gerekiyor; yoksa işini yapamayacaksın.",
+        choices: [
+          { label: "Defne için ayırdığın doğum günü parasını tamire harca", bond: -8, peace: -4, money: 8, reply: "İşin kurtuldu ama doğum günü için elin boş kaldı." },
+          { label: "Tamiri ertele, idare etmeye çalışıp hediyeyi al", bond: 8, peace: -5, money: -10, reply: "Defne çok sevindi ama ertesi gün cihaz tamamen bozuldu, işin aksadı." }
+        ]
       },
       {
         scene: "Sinema Çıkışı", mode: "cinema", speaker: "her",
-        text: "Filmde aldatma teması vardı. Defne çıkışta durgun: 'İnsanlar neden bu kadar kolay vazgeçiyor?'",
-        c1: { label: "'Zorlukta kaçanlar zaten sevmemiştir' de", bond: 6, peace: 3, reply: "Başını sallayıp koluna girdi." },
-        c2: { label: "'Bazen şartlar insanı zorluyor' diye savun", bond: -6, peace: -2, reply: "Defne'nin içine şüphe tohumu düştü." }
+        text: "Defne sosyal medyada sürekli lüks tatil paylaşan eski sevgilisinin/arkadaşlarının hayatına bakıp iç çekti.",
+        choices: [
+          { label: "Kıyaslamadan rahatsız ol ve bunu açıkça söyle", bond: -5, peace: -4, money: 2, reply: "Kısa bir tartışma çıktı ama sınırını çizdin." },
+          { label: "'Bir gün ben de sana onları yaşatacağım' deyip hırslan", bond: 6, peace: -7, money: -3, reply: "Defne gülümsedi ama kendine gereksiz bir yarış yükledin." }
+        ]
       },
       {
-        scene: "Fırtınalı Gece", mode: "lighthouse", speaker: "both",
-        text: "20. Bölüm Dönüm Noktası: İkiniz de çok yorgunsunuz. Birikmiş küçük kırgınlıklar patlamak üzere.",
-        c1: { label: "Oturup suçlamadan 'Biz' diliyle konuşmayı teklif et", bond: 9, peace: 6, reply: "Saatlerce konuştunuz ve fırtınayı atlattınız." },
-        c2: { label: "Eski defterleri açıp birbirinizi suçlayın", bond: -10, peace: -9, reply: "Evin duvarları bile buz kesti." }
+        scene: "20. Bölüm Kırılması", mode: "lighthouse", speaker: "both",
+        text: "20. Bölüm: İkiniz de yıprandınız. Defne 'Bir süreliğine ayrı evlerde kafa dinlesek mi?' diye sordu.",
+        choices: [
+          { label: "'Ayrılık çözüm değil, burada kalıp çözelim' diye diren", bond: 7, peace: -8, money: 0, reply: "Savaştın ve onu tuttun ama ertesi günler gergin geçti." },
+          { label: "'Haklısın, 1 hafta birbirimize alan tanıyalım' de", bond: -8, peace: 7, money: 3, reply: "Nefes aldınız ama aradaki mesafe ikinizi de korkuttu." }
+        ]
       },
 
       // PERDE 3: GÜVEN TESTİ VE MESAFELER (21-30)
       {
         scene: "Telefon Ekranı", mode: "room", speaker: "her",
-        text: "İş yerinden bir kadın arkadaşın gece geç saatte sana iş dışı samimi bir mesaj atmış. Defne tesadüfen gördü.",
-        c1: { label: "Şeffaf ol, mesajı göster ve ertesi gün sınırını çiz", bond: 8, peace: 3, reply: "Dürüstlüğün Defne'nin tüm şüphesini sildi." },
-        c2: { label: "'Telefonumu mu karıştırıyorsun?' diye saldırıya geç", bond: -12, peace: -7, reply: "Güven duvarında derin bir çatlak oluştu." }
+        text: "İş yerindeki terfi için akşam yönetici ekibiyle (içinde senden hoşlandığı belli olan biri de var) yemeğe kalman gerekiyor. Defne gitmeni istemiyor.",
+        choices: [
+          { label: "Kariyerin için yemeğe git, Defne'ye sürekli konum/mesaj at", bond: -7, peace: -5, money: 11, reply: "Terfi şansın arttı ama Defne bütün gece kıskançlıktan uyuyamadı." },
+          { label: "Defne'yi seç, yemeği iptal edip eve dön", bond: 9, peace: 3, money: -10, reply: "Defne'nin güvenini kazandın ama terfi başka birine gitti." }
+        ]
       },
       {
         scene: "Tren Garı", mode: "tram", speaker: "both",
-        text: "İşin gereği 3 haftalık şehir dışı görevine gitmen gerekiyor. Vedalaşma vakti.",
-        c1: { label: "Cebine küçük bir el yazısı not bırakıp sarıl", bond: 8, peace: 4, reply: "Trende o notu okuyup sana gözyaşlarıyla fotoğraf attı." },
-        c2: { label: "Aceleyle 'Görüşürüz' deyip trene bin", bond: -5, peace: -3, reply: "Ayrılık anı çok soğuk ve eksik kaldı." }
+        text: "İyi maaşlı ama 1 ay şehir dışı şantiye/proje görevi çıktı. Gitmezsen maaşın aynı kalacak.",
+        choices: [
+          { label: "Paraya ihtiyacınız var, görevi kabul et ve git", bond: -9, peace: -5, money: 15, reply: "Cebin doldu ama tren kalkarken Defne'nin gözyaşları içini parçaladı." },
+          { label: "Reddet, az parayla burada kal", bond: 8, peace: 3, money: -11, reply: "Yan yana kaldınız ama geçim sıkıntısı kapıda beklemeye devam etti." }
+        ]
       },
       {
-        scene: "Uzak Şehir Oteli", mode: "rain", speaker: "me",
-        text: "Mesafe zorluyor. İş arkadaşların bara gidiyor, Defne ise seni aramak istiyor.",
-        c1: { label: "Odaya dön, Defne ile uzun bir gece sohbeti yap", bond: 7, peace: 2, reply: "Mesafeler o gece hiç hissedilmedi." },
-        c2: { label: "'Şarjım bitiyor' yalanını söyleyip mekana git", bond: -10, peace: -6, reply: "Sosyal medyada görülünce büyük bir güven krizi çıktı." }
+        scene: "Uzak Şehir", mode: "rain", speaker: "me",
+        text: "Uzakta yalnızsın. İş arkadaşların 'Gel kafanı dağıt' diyor, Defne ise görüntülü konuşma bekliyor ama internet çok kötü.",
+        choices: [
+          { label: "Kesik kesik de olsa Defne ile konuşmaya çalış", bond: 6, peace: -5, money: 0, reply: "Sesler kesilse de çabanı gördü." },
+          { label: "Arkadaşlarınla çık, gece yarısı kısa mesaj at", bond: -8, peace: 5, money: -4, reply: "Kafan dağıldı ama Defne kendini tamamen unutulmuş hissetti." }
+        ]
       },
       {
-        scene: "Kıskançlık Krizi", mode: "forest", speaker: "her",
-        text: "Defne'nin eski bir okul arkadaşı ona kahve içmeyi teklif etmiş. Defne sana danışıyor.",
-        c1: { label: "'Sana güveniyorum ama rahatsız olduğumu bil' de", bond: 7, peace: 3, reply: "Defne teklifi nazikçe reddetti: 'Senin huzurun her şeyden önemli.'" },
-        c2: { label: "Yasaklar koyup bağırarak telefonu kapat", bond: -9, peace: -7, reply: "Baskı altında hissedip geri çekildi." }
+        scene: "Kıskançlık Testi", mode: "forest", speaker: "her",
+        text: "Defne'nin eski sevgilisi ortak bir arkadaş grubundan numarasını bulup 'Nasılsın?' yazmış. Defne sana söyledi.",
+        choices: [
+          { label: "Soğukkanlı ol: 'Engelle ve geç, sana güveniyorum' de", bond: 9, peace: -4, money: 0, reply: "İçin içini yese de olgunluğun Defne'yi çok etkiledi." },
+          { label: "Öfkelenip o kişiyi aramaya kalk", bond: -8, peace: -9, money: 0, reply: "Büyük bir gerilim çıktı, Defne 'Bana güvenmiyor musun?' dedi." }
+        ]
       },
       {
-        scene: "Dönüş Sürprizi", mode: "sunrise", speaker: "both",
-        text: "Görev erken bitti ve haber vermeden Defne'nin kapısına geldin.",
-        c1: { label: "Elinde en sevdiği çiçekle kapıyı çal", bond: 9, peace: 7, reply: "Kapıyı açtığı an boynuna atladı!" },
-        c2: { label: "Eve gidip uyudun, akşam haber verdin", bond: -4, peace: 3, reply: "'Neden hemen gelmedin?' diye sitem etti." }
+        scene: "Dönüş Günü", mode: "sunrise", speaker: "both",
+        text: "Uzun aradan sonra buluştunuz ama ikiniz de yorgunsunuz. Defne pahalı bir restoranda kutlama yapmak istiyor.",
+        choices: [
+          { label: "Bütçeyi zorla ve istediğini yap", bond: 8, peace: 2, money: -11, reply: "Harika bir akşam oldu ama birikimin eridi." },
+          { label: "'Evde yemek yapalım, kenara para atmalıyız' de", bond: -5, peace: -3, money: 7, reply: "Ekonomiyi korudun ama Defne 'Hiç özenmiyorsun' dedi." }
+        ]
       },
       {
         scene: "Aile Yemeği", mode: "cinema", speaker: "both",
-        text: "Defne'nin ailesiyle ilk kez yemektesin. Babası mesleğini ve gelirini küçümser gibi sorular soruyor.",
-        c1: { label: "Saygını bozmadan emeğini ve hedeflerini anlat", bond: 8, peace: 4, reply: "Defne masanın altından elini sıkıp gururla baktı." },
-        c2: { label: "Masadan sertçe kalkıp ortamı terk et", bond: -8, peace: -7, reply: "Defne ailesiyle senin aranda sıkışıp kaldı." }
+        text: "Defne'nin babası 'Kızımın standartlarını karşılayabilecek misin?' diye doğrudan sordu.",
+        choices: [
+          { label: "Alttan al, 'Elimden gelenin fazlasını yapıyorum' de", bond: 5, peace: -8, money: 3, reply: "Ortam sakinleşti ama gururun çok incindi." },
+          { label: "Dik dur: 'Biz birbirimizi para için sevmedik' de", bond: 4, peace: 3, money: -5, reply: "Defne gurur duydu ama ailesiyle aran tamamen bozuldu." }
+        ]
       },
       {
-        scene: "Boş Sokak", mode: "rain", speaker: "me",
-        text: "Maddi bir borç yüzünden moralin sıfır. Erkeklik gururun yüzünden kimseye anlatamıyorsun.",
-        c1: { label: "Defne'ye açıl, yükünü onunla paylaş", bond: 7, peace: 5, reply: "'Biz bir takımız, tek başına taşımayacaksın' dedi." },
-        c2: { label: "İçine kapan ve Defne'ye sebepsiz yere ters davran", bond: -8, peace: -6, reply: "Defne ne yaptığını anlayamayıp ağladı." }
+        scene: "Borç Kıskacı", mode: "rain", speaker: "me",
+        text: "Eski bir borç icra aşamasına geldi. Defne'nin küçük bir altın/birikimi var ama istemeye yüzün tutmuyor.",
+        choices: [
+          { label: "Gururunu kır, Defne'den borç iste (ödemek şartıyla)", bond: -5, peace: -8, money: 14, reply: "İcradan kurtuldun ama kendini ona karşı borçlu ve mahcup hissettin." },
+          { label: "İsteme, daha yüksek faizli kredi çek", bond: 3, peace: -6, money: -12, reply: "Defne'ye yansıtmadın ama gelecek ayların iyice karardı." }
+        ]
       },
       {
         scene: "Yıldızlı Tepe", mode: "stars", speaker: "her",
-        text: "Defne: 'Bazen çok sessizleşiyorsun, o anlarda beni sevmediğini sanıyorum.'",
-        c1: { label: "'Sessizliğim senden değil, yorgunluğumdan' diye açıkla", bond: 7, peace: 4, reply: "Yanlış anlama tamamen ortadan kalktı." },
-        c2: { label: "'Her şeyi üzerine alınma' de", bond: -6, peace: -3, reply: "Aradaki mesafe biraz daha açıldı." }
+        text: "Defne: 'Benimle konuşurken bile gözlerin boşluğa dalıyor. Artık mutlu değil misin?'",
+        choices: [
+          { label: "'Seninle mutluyum, sadece hayat çok ağır geliyor' de", bond: 7, peace: -2, money: 0, reply: "Dürüstlüğün aradaki buzları eritti." },
+          { label: "'İyiyim, kuruntu yapma' deyip konuyu kapat", bond: -8, peace: -4, money: 0, reply: "Duvar ördün, Defne uzaklaştı." }
+        ]
       },
       {
-        scene: "Eski Fotoğraflar", mode: "room", speaker: "both",
-        text: "İlk tanıştığınız günkü fotoğraflara bakıyorsunuz. İkiniz de çok değişmişsiniz.",
-        c1: { label: "'O günden beri daha çok olgunlaştık ve güçlendik' de", bond: 6, peace: 5, reply: "Birbirinize gülümseyip sarıldınız." },
-        c2: { label: "'Eskiden daha mutluyduk' deyip iç çek", bond: -6, peace: -4, reply: "Odaya hüzünlü bir sessizlik çöktü." }
+        scene: "Arkadaş Düğünü", mode: "cinema", speaker: "both",
+        text: "Yakın bir arkadaşının düğünü var. Takı takmak ve yeni kıyafet almak bütçeni sarsıyor.",
+        choices: [
+          { label: "Git ve borçla da olsa takını tak", bond: 6, peace: -2, money: -9, reply: "Sosyal çevren ve Defne memnun oldu ama cüzdan yandı." },
+          { label: "Bahane bulup düğüne gitme", bond: -6, peace: -4, money: 7, reply: "Para cebinde kaldı ama arkadaşın ve Defne sana bozuldu." }
+        ]
       },
       {
-        scene: "İskele Fırtınası", mode: "pier", speaker: "her",
-        text: "30. Bölüm Sınavı: Defne 'İkimiz de tükendik mi sence?' diye soruyor.",
-        c1: { label: "'Tükenmedik, sadece nefes almaya ihtiyacımız var' de", bond: 8, peace: 5, reply: "Birbirinizin gözünde hala o ilk ışığı gördünüz." },
-        c2: { label: "'Bilmiyorum, artık çok yoruldum' de", bond: -11, peace: -8, reply: "İlişki uçurumun kenarına geldi." }
+        scene: "30. Bölüm Sınavı", mode: "pier", speaker: "her",
+        text: "30. Bölüm: Defne 'Ben artık sürekli fedakarlık yapmaktan yoruldum, bir şeyler değişmeli' diyor.",
+        choices: [
+          { label: "'Haklısın, bu hafta iş yükümü azaltıp sana odaklanacağım'", bond: 9, peace: 4, money: -9, reply: "İlişki nefes aldı ama gelirde düşüş oldu." },
+          { label: "'Şu an değişemez, sabretmek zorundayız' de", bond: -9, peace: -5, money: 6, reply: "Defne'nin sabır taşı çatlamaya başladı." }
+        ]
       },
 
       // PERDE 4: KRİZ VE KIRILMA NOKTASI (31-40)
       {
         scene: "İşten Çıkarılma", mode: "lighthouse", speaker: "me",
-        text: "Şirket küçülmeye gitti ve işini kaybettin. Dünyan başına yıkılmış gibi.",
-        c1: { label: "Hemen yeni CV hazırla, Defne'den moral desteği iste", bond: 6, peace: 4, reply: "Defne yanında oturup seninle iş ilanlarına baktı." },
-        c2: { label: "Günlerce yataktan çıkma, Defne'yi kendinden uzaklaştır", bond: -9, peace: -9, reply: "Depresyonun ikinizi de dibe çekmeye başladı." }
+        text: "Şirket battı, işsiz kaldın! Tazminat yok. Defne'ye nasıl söyleyeceksin?",
+        choices: [
+          { label: "Aynı gün açıkça söyle ve birlikte plan yap", bond: 6, peace: -6, money: -8, reply: "Şok oldu ama dürüstlüğün sayesinde yanında durdu." },
+          { label: "1 hafta sakla, her sabah işe gidiyormuş gibi evden çık", bond: -12, peace: -10, money: -5, reply: "Gerçek ortaya çıktığında Defne 'Bana güvenmiyor musun?' diye yıkıldı." }
+        ]
       },
       {
-        scene: "Büyük Fırsat", mode: "rooftop", speaker: "her",
-        text: "Defne'ye başka bir şehirde harika bir iş teklifi geldi. Senin ise burada düzenin var.",
-        c1: { label: "'Senin hayalin benim de hayalim, gitmeni isterim' de", bond: 9, peace: 2, reply: "Defne gözyaşlarıyla: 'Senin gibi birini nasıl buldum ben?'" },
-        c2: { label: "'Gidersen bu ilişki biter' diye ültimatom ver", bond: -12, peace: -7, reply: "Defne büyük bir hayal kırıklığı yaşadı." }
+        scene: "Şehir Dışı Teklifi", mode: "rooftop", speaker: "her",
+        text: "Sen işsizken Defne'ye başka şehirde çok iyi bir iş teklifi geldi. Giderse uzak mesafe olacak.",
+        choices: [
+          { label: "'Git, kendi kariyerini yakma. Ben de iş bulup yanına gelirim'", bond: 9, peace: -6, money: 6, reply: "Büyük olgunluk gösterdin ama ayrılık stresi başladı." },
+          { label: "'Ben işsizken beni bırakıp gidemezsin' diye baskı kur", bond: -12, peace: -7, money: -2, reply: "Defne kendini kapana kısılmış hissetti." }
+        ]
       },
       {
-        scene: "Kira Günü", mode: "room", speaker: "both",
-        text: "Kira günü geldi ve paranız yetmiyor. Defne kendi birikimini masaya koydu.",
-        c1: { label: "Gururu bir kenara bırak, teşekkür edip 'Borcum olsun' de", bond: 7, peace: 5, reply: "'Bizim paramız var, senin benim yok' dedi." },
-        c2: { label: "'Kimseden para almam!' diye masaya vur", bond: -8, peace: -8, reply: "Gururun yüzünden evdeki huzur tamamen bozuldu." }
+        scene: "Kira Krizi", mode: "room", speaker: "both",
+        text: "Ev sahibi ya kiraya %60 zam ya da 15 günde evden çıkmanızı istiyor.",
+        choices: [
+          { label: "Ucuz ama şehrin çok uzağında küçük bir eve taşın", bond: -4, peace: -7, money: 10, reply: "Yol çok uzadı, ikiniz de yoruldunuz ama bütçe kurtuldu." },
+          { label: "Kredi çekip aynı evde kalmaya devam et", bond: 5, peace: 2, money: -13, reply: "Konfor bozulmadı ama borç yükü kritik seviyeye çıktı." }
+        ]
       },
       {
-        scene: "Gece Yarısı Kavgası", mode: "rain", speaker: "both",
-        text: "Küçük bir bulaşık meselesi tüm birikmiş stresin patlamasına dönüştü. Sesler yükseliyor.",
-        c1: { label: "Derin nefes al: 'Dur, seni kırmak istemiyorum' de", bond: 8, peace: 6, reply: "Kavga anında durdu, ikiniz de sakinleşip sarıldınız." },
-        c2: { label: "Son sözü söylemek için daha ağır konuş", bond: -12, peace: -9, reply: "Söylenen sözler gece boyunca kalpte yara bıraktı." }
+        scene: "Büyük Kavga", mode: "rain", speaker: "both",
+        text: "Maddi stres yüzünden en ufak söz büyüdü. Defne 'Keşke hiç başlamasaydık' dedi!",
+        choices: [
+          { label: "Sus, kapıyı çarpma; öfkesi geçene kadar bekle", bond: 5, peace: -9, money: 0, reply: "İçin kan ağlasa da geri dönüşü olmayan sözler söylemedin." },
+          { label: "Aynı sertlikle 'Sen de git o zaman!' diye bağır", bond: -15, peace: -10, money: 0, reply: "O cümle aranızda derin bir uçurum açtı." }
+        ]
       },
       {
         scene: "Sessiz Sabah", mode: "pier", speaker: "me",
-        text: "Dünkü gerginlikten sonra sabah uyandın. Defne mutfakta sessizce çay demliyor.",
-        c1: { label: "Arkadan sarıl ve öperek özür dile", bond: 8, peace: 6, reply: "Defne arkasını dönüp başını göğsüne yasladı." },
-        c2: { label: "Hiçbir şey olmamış gibi evden çık", bond: -7, peace: -5, reply: "Soğukluk gün boyu büyüdü." }
+        text: "Dünkü kavgadan sonra ev buz gibi. Aynı anda acil bir iş görüşmesi çağrısı aldın.",
+        choices: [
+          { label: "Önce Defne'den özür dileyip barış, sonra görüşmeye koş", bond: 8, peace: 2, money: -3, reply: "Görüşmeye biraz geç kaldın ama kalbin hafiflemiş gitti." },
+          { label: "Barışmayı ertele, tüm odağını iş görüşmesine ver", bond: -6, peace: -4, money: 9, reply: "Görüşme çok iyi geçti ama Defne akşama kadar eşyalarını toplamayı düşündü." }
+        ]
       },
       {
-        scene: "Mülakat Günü", mode: "sunrise", speaker: "me",
-        text: "Yeni bir iş için son mülakata giriyorsun. Çok heyecanlısın.",
-        c1: { label: "Defne'nin sabah verdiği şans bilekliğine dokunup gir", bond: 5, peace: 7, reply: "Mülakat harika geçti, özgüvenin yerine geldi!" },
-        c2: { label: "Stresten Defne'ye 'Bana yazma, dikkatim dağılıyor' de", bond: -5, peace: -3, reply: "Mülakat bitti ama aranızda burukluk kaldı." }
+        scene: "İlk Maaş Teklifi", mode: "sunrise", speaker: "me",
+        text: "Yeni iş teklifi geldi ama maaş eski işinden %20 daha düşük, çalışma saatleri ise çok esnek.",
+        choices: [
+          { label: "Kabul et: Daha az para ama Defne'ye ve kendine daha çok zaman", bond: 8, peace: 8, money: -6, reply: "Huzurunuz yerine geldi ama kemer sıkmaya devam edeceksiniz." },
+          { label: "Reddet, daha yüksek maaşlı başka iş aramaya devam et", bond: -5, peace: -7, money: -5, reply: "Risk aldın; işsizlik süresi uzadıkça gerginlik arttı." }
+        ]
       },
       {
-        scene: "Güzel Haber", mode: "cinema", speaker: "both",
-        text: "İş kabul edildi! İlk iş olarak Defne'yi aradın.",
-        c1: { label: "'Bu başarı ikimizin, akşam kutluyoruz!' de", bond: 8, peace: 8, reply: "Telefonda sevinç çığlığı attı!" },
-        c2: { label: "'İşe girdim, artık çok yoğun olacağım' de", bond: -4, peace: 2, reply: "Sevindi ama yine yalnız kalmaktan korktu." }
+        scene: "Kutlama İkilemi", mode: "cinema", speaker: "both",
+        text: "Sonunda işe girdin! Ama ilk maaşa daha 1 ay var.",
+        choices: [
+          { label: "Evde çay-simit ile mütevazı ama samimi bir kutlama yap", bond: 7, peace: 5, money: 2, reply: "Azla mutlu olmayı yeniden hatırladınız." },
+          { label: "Borçla dışarıda kutla, 'Artık işim var' de", bond: 6, peace: 2, money: -9, reply: "Güzel bir geceydi ama ay sonu hesabı yine ekside." }
+        ]
       },
       {
         scene: "Hastane Gecesi", mode: "lighthouse", speaker: "her",
-        text: "Bu kez Defne'nin annesi rahatsızlandı. Defne çok korkuyor ve ağlıyor.",
-        c1: { label: "Bütün işlerini ertele, sabaha kadar yanında nöbet tut", bond: 10, peace: 3, reply: "Defne: 'Zor günümde yanımda olan tek insansın.'" },
-        c2: { label: "'Geçmiş olsun, haber verirsin' deyip eve git", bond: -12, peace: -4, reply: "Defne o gece seni asla affetmeyecek gibi hissetti." }
+        text: "Defne'nin annesi acil ameliyata alındı. Senin ertesi gün deneme sürecindeki ilk kritik iş günün.",
+        choices: [
+          { label: "Yöneticiye durumu anlat, izin isteyip sabaha kadar hastanede kal", bond: 12, peace: -4, money: -8, reply: "Defne 'Sen benim ailemsin' dedi ama iş yerinde ilk izlenim zedelendi." },
+          { label: "Gece yarısına kadar kal, sonra işe yetişmek için eve dön", bond: -6, peace: -5, money: 6, reply: "İşin korundu ama Defne sabaha karşı yalnız ağladı." }
+        ]
       },
       {
-        scene: "Orman Kulübesi", mode: "forest", speaker: "both",
-        text: "Hafta sonu şehirden kaçtınız. Telefonlar çekmiyor, sadece doğa var.",
-        c1: { label: "Telefonları kapatın, ateş başında sabaha kadar sohbet edin", bond: 8, peace: 8, reply: "Ruhunuz dinlendi, yeniden aşık olmuş gibiydiniz." },
-        c2: { label: "Sürekli internet çeksin diye tepeye çıkıp iş kontrol et", bond: -6, peace: -5, reply: "Defne tek başına ateşin başında oturdu." }
+        scene: "Orman Kaçamağı", mode: "forest", speaker: "both",
+        text: "Hafta sonu şehirden uzaklaştınız. Defne 'Artık eskisi gibi gülemiyoruz' diye fısıldadı.",
+        choices: [
+          { label: "Tüm sorunları 48 saatliğine yasakla, sadece anı yaşa", bond: 9, peace: 9, money: -4, reply: "İkiniz de yeniden nefes aldınız." },
+          { label: "'Sorunlar bitmeden gülemiyorum' deyip gerçekçi kal", bond: -6, peace: -6, money: 3, reply: "Hafta sonu da dert konuşmakla geçti." }
+        ]
       },
       {
         scene: "40. Bölüm Hesaplaşması", mode: "rooftop", speaker: "her",
-        text: "Defne: 'Çok fırtına atlattık. Artık sadece şunu bilmek istiyorum: Benimle bir ömür yürümeye hazır mısın?'",
-        c1: { label: "'Her halinle, her zorluğunla evet' de", bond: 10, peace: 6, reply: "Gözlerinden mutluluk yaşları süzüldü." },
-        c2: { label: "'Hala tam emin değilim, zamana bırakalım' de", bond: -12, peace: -7, reply: "Defne'nin omzu düştü, umudu kırıldı." }
+        text: "40. Bölüm: Defne 'Son bir şans veriyorum. Ya birbirimize gerçekten sahip çıkarız ya da burada biter.'",
+        choices: [
+          { label: "'Hatalarımı biliyorum, değişmeye hazırım' deyip sarıl", bond: 10, peace: 4, money: 0, reply: "Son virajı birlikte dönmeye karar verdiniz." },
+          { label: "'Ben elimden geleni yaptım, daha fazlası yok' de", bond: -14, peace: -6, money: 2, reply: "İlişki pamuk ipliğine bağlı kaldı." }
+        ]
       },
 
       // PERDE 5: YENİDEN İNŞA VE BÜYÜK FİNAL (41-50)
       {
-        scene: "Yeni Ev Arayışı", mode: "sunrise", speaker: "both",
-        text: "Ortak bir yaşam için küçük, sade bir ev geziyorsunuz. Emlakçı fiyatın arttığını söylüyor.",
-        c1: { label: "'Küçük olsun ama bizim olsun, el ele büyütürüz' de", bond: 7, peace: 4, reply: "Defne gülümsedi: 'Eşyayı değil, huzuru taşırız.'" },
-        c2: { label: "Sinirlenip 'Bu şartlarda hiçbir şey olmaz' de", bond: -7, peace: -6, reply: "Hevesiniz kaçtı, sessizce döndünüz." }
+        scene: "Ev Eşyası", mode: "sunrise", speaker: "both",
+        text: "Birlikte yeni bir düzen kuruyorsunuz. Koltuk takımı mı, yoksa borçları kapatmak için ikinci el eşya mı?",
+        choices: [
+          { label: "İkinci el eşya al, kalan parayla borçları kapat", bond: -3, peace: 3, money: 10, reply: "Defne biraz burulsa da mali olarak rahatladınız." },
+          { label: "Taksitle yeni eşya al, Defne'nin hayalini gerçekleştir", bond: 8, peace: 2, money: -10, reply: "Ev güzelleşti ama taksitler 1 yıl sürecek." }
+        ]
       },
       {
-        scene: "Taşınma Yorucu", mode: "room", speaker: "both",
-        text: "Koliler arasında kayboldunuz. Her yer toz içinde, ikiniz de bitkinsiniz.",
-        c1: { label: "Müzik aç, koli bandıyla dans edip Defne'yi güldür", bond: 7, peace: 7, reply: "Yorgunluk yerini kahkahaya bıraktı." },
-        c2: { label: "Her şeye söylenerek kolileri fırlat", bond: -6, peace: -7, reply: "Defne sessizce eşyaları tek başına yerleştirdi." }
+        scene: "Taşınma Günü", mode: "room", speaker: "both",
+        text: "Nakliyeci son anda fiyatı iki katına çıkardı! Eşyalar kapının önünde bekliyor.",
+        choices: [
+          { label: "Parayı verip krizi bitir", bond: 4, peace: 4, money: -10, reply: "Sinirlerin bozulmadı ama bütçe darbe aldı." },
+          { label: "Arkadaşlarını çağır, kendi imkanlarınla gece yarısına kadar taşı", bond: 3, peace: -9, money: 8, reply: "Beli tutuldu, çok yoruldun ama paran cebinde kaldı." }
+        ]
       },
       {
-        scene: "Komşu Ziyareti", mode: "tram", speaker: "her",
-        text: "Defne kendi arkadaş grubunu eve davet etmek istiyor ama ev hala dağınık.",
-        c1: { label: "'Beraber 1 saatte toplarız, arkadaşların gelsin' de", bond: 6, peace: 4, reply: "Birlikte harika bir ekip oldunuz." },
-        c2: { label: "'Kimseyi istemiyorum, yorgunum' diye kestirip at", bond: -6, peace: -3, reply: "Defne davetini iptal etmek zorunda kaldı." }
+        scene: "Komşu & Çevre", mode: "tram", speaker: "her",
+        text: "Defne ailesini yeni eve yemeğe çağırmak istiyor ama ev hala eksiklerle dolu.",
+        choices: [
+          { label: "'Olduğu kadar, samimiyet yeter' deyip kabul et", bond: 7, peace: -4, money: -3, reply: "Gergin başladı ama güzel bir akşam oldu." },
+          { label: "'Tamamlanmadan kimseyi çağırmayalım' de", bond: -6, peace: 2, money: 2, reply: "Defne ailesine karşı mahcup hissetti." }
+        ]
       },
       {
-        scene: "Karanlık Sokak", mode: "rain", speaker: "me",
-        text: "Gece geç saatte Defne'nin telefonu kapanmış, eve dönmedi. Yağmur yağıyor.",
-        c1: { label: "Şemsiyeni alıp durağa doğru yürüyerek onu karşıla", bond: 9, peace: 4, reply: "Seni durakta görünce şaşkınlıktan boynuna sarıldı." },
-        c2: { label: "Evde bekle, gelince 'Neredesin?' diye hesap sor", bond: -7, peace: -5, reply: "Zaten şarjı bitmişti, sorgulanmak onu üzdü." }
+        scene: "Gece Yağmuru", mode: "rain", speaker: "me",
+        text: "Defne işten geç çıkıyor, taksi parası yok, senin de yarın erken toplantın var.",
+        choices: [
+          { label: "Uykusuzluğu göze al, yürüyerek durağa kadar karşıla", bond: 9, peace: -6, money: 2, reply: "Defne çok duygulandı ama sabah gözlerin şiş uyandın." },
+          { label: "Son kalan bütçeden ona taksi çağır", bond: 6, peace: 3, money: -7, reply: "İkiniz de dinlendiniz ama cüzdan biraz daha hafifledi." }
+        ]
       },
       {
-        scene: "Yıldızlı Gece", mode: "stars", speaker: "her",
-        text: "Defne sana eski bir günlük defteri uzattı: 'Tanıştığımız ilk günden beri senin için yazdıklarım.'",
-        c1: { label: "Dikkatle oku, en sevdiğin satırı sesli söyle", bond: 8, peace: 6, reply: "O gece kalpleriniz hiç olmadığı kadar yakındı." },
-        c2: { label: "'Sonra okurum' deyip masanın köşesine bırak", bond: -8, peace: -4, reply: "Defteri sessizce geri alıp çantasına koydu." }
+        scene: "Eski Günlük", mode: "stars", speaker: "her",
+        text: "Defne'nin günlüğünde 'Bazen beni hiç anlamıyor ama yine de vazgeçemiyorum' yazdığını gördün.",
+        choices: [
+          { label: "Gördüğünü söyle, daha çok empati kurma sözü ver", bond: 8, peace: 3, money: 0, reply: "Aranızdaki duvarlar tamamen yıkıldı." },
+          { label: "Görmemiş gibi yapıp davranışlarınla telafi et", bond: 5, peace: -3, money: 0, reply: "İçten içe ona daha şefkatli davranmaya başladın." }
+        ]
       },
       {
-        scene: "Son İş Stresi", mode: "room", speaker: "me",
-        text: "Büyük bir projenin son gecesi. Gözlerin kapanıyor ama teslim etmen lazım.",
-        c1: { label: "Defne'nin getirdiği kahveyi içip alnından öp", bond: 6, peace: 5, reply: "Desteğiyle projeyi tam zamanında bitirdin." },
-        c2: { label: "Stresle 'Beni rahat bırakın!' diye bağır", bond: -8, peace: -6, reply: "Kahve fincanı masada soğudu." }
+        scene: "Son Proje", mode: "room", speaker: "me",
+        text: "Şirkette büyük bir prim fırsatı var ama 3 gece üst üste sabahlamak zorundasın.",
+        choices: [
+          { label: "Prim için sabahla, geleceğinizi garantiye al", bond: -5, peace: -9, money: 14, reply: "Primi aldın! Ama tükenmişlik sınırına yaklaştın." },
+          { label: "Sağlığını ve Defne'yi koru, normal tempoda kal", bond: 6, peace: 7, money: -5, reply: "Prim kaçtı ama huzurunuz yerinde." }
+        ]
       },
       {
         scene: "Sahil Yürüyüşü", mode: "pier", speaker: "both",
-        text: "47. Bölüm: Geçmişe bakıyorsunuz. Tüm kavgalar, parasızlıklar, uykusuz geceler...",
-        c1: { label: "'İyi ki vazgeçmedik, her şeye değdi' de", bond: 8, peace: 6, reply: "Defne elini sımsıkı tuttu." },
-        c2: { label: "'Çok yıprandık, bazen keşke diyorum' de", bond: -10, peace: -8, reply: "Sözlerin deniz rüzgarından bile soğuktu." }
+        text: "47. Bölüm: Tüm bu yolun sonunda birbirinize en dürüst cümleyi kurma vakti.",
+        choices: [
+          { label: "'Kusursuz değiliz ama birbirimize iyi gelmeyi öğrendik'", bond: 8, peace: 6, money: 0, reply: "Defne başını omzuna koyup derin bir nefes aldı." },
+          { label: "'Hala çok korkuyorum, ya yine başaramazsak?'", bond: -6, peace: -6, money: 0, reply: "Korkun Defne'nin de içine işledi." }
+        ]
       },
       {
-        scene: "Son Hazırlık", mode: "cinema", speaker: "me",
-        text: "48. Bölüm: Cebinde küçük ama anlamlı bir yüzük/hediye kutusu var. Kalbin yerinden çıkacak.",
-        c1: { label: "Heyecanını gizleme, en doğal halinle buluşmaya git", bond: 7, peace: 6, reply: "İçinde tarifsiz bir huzur var." },
-        c2: { label: "Korkuya kapılıp kutuyu evde bırak", bond: -9, peace: -6, reply: "Büyük adımdan yine kaçtın." }
+        scene: "Son Adım", mode: "cinema", speaker: "me",
+        text: "48. Bölüm: Evlilik veya uzun vadeli söz için son hazırlık. Bütçen kısıtlı ama niyetin net.",
+        choices: [
+          { label: "Gösterişten uzak, sade ama anlamlı bir yüzük/anı al", bond: 7, peace: 5, money: -5, reply: "Samimiyetin her şeyden değerli." },
+          { label: "Gösteriş olsun diye büyük bir borcun altına gir", bond: 5, peace: -6, money: -14, reply: "Gösteriş güzel ama borç stresi hemen başladı." }
+        ]
       },
       {
         scene: "Büyük Yüzleşme", mode: "rooftop", speaker: "both",
-        text: "49. Bölüm: İlk kez hayallerinizi konuştuğunuz o çatıdasınız. Defne gözlerinin içine bakıyor.",
-        c1: { label: "Tüm kalbinle konuş: 'Fırtınalar geçti, artık limanımız belli'", bond: 10, peace: 8, reply: "Şehrin bütün ışıkları o an sizin için yandı." },
-        c2: { label: "Gözlerini kaçır: 'Sanırım ikimiz de farklı yönlere gidiyoruz'", bond: -15, peace: -10, reply: "Sessizlik her şeyi anlattı..." }
+        text: "49. Bölüm: Şehrin üstündeki o çatıdasınız. Tüm fırtınalar, parasızlıklar ve kavgalar geride. Son söz senin.",
+        choices: [
+          { label: "'Her şeye rağmen elini bırakmadım. Şimdi sıra bizde!'", bond: 10, peace: 8, money: 2, reply: "Defne'nin gözleri parladı, sımsıkı sarıldınız." },
+          { label: "'Çok yıprandık, belki de birbirimizi serbest bırakmalıyız'", bond: -18, peace: -10, money: 0, reply: "Çatıda sadece rüzgarın sesi kaldı..." }
+        ]
       },
       {
         scene: "Büyük Final", mode: "sunrise", speaker: "both",
@@ -419,18 +536,22 @@
     ];
 
     let levelIdx = 0;
-    let bond = 60;
-    let peace = 60;
+    let bond = 55;
+    let peace = 55;
+    let money = 50;
     let typingTimer = null;
     let isTyping = false;
     let waitingContinue = false;
+    let gameOverReason = null;
 
     const levelBadge = document.getElementById('level-badge');
     const sceneLabel = document.getElementById('scene-label');
     const bondVal = document.getElementById('bond-val');
     const peaceVal = document.getElementById('peace-val');
+    const moneyVal = document.getElementById('money-val');
     const bondBar = document.getElementById('bond-bar');
     const peaceBar = document.getElementById('peace-bar');
+    const moneyBar = document.getElementById('money-bar');
     const deltaToast = document.getElementById('delta-toast');
     const speakerPill = document.getElementById('speaker-pill');
     const storyText = document.getElementById('story-text');
@@ -525,7 +646,7 @@
     }
 
     // =========================================================
-    // 3. WEBGL İKİLİ 3D KARAKTER MOTORU (ERKEK + KIZ)
+    // 3. WEBGL İKİLİ 3D KARAKTER MOTORU
     // =========================================================
     const gl = glCanvas.getContext('webgl', { alpha: true, antialias: true });
 
@@ -762,7 +883,6 @@
       const hr = mMul(root, mTr(0, 0.14 + Math.sin(t*2.2 + 1.0)*0.015, 0.02));
       drawM(M.headF, hr, SKIN, {rough:0.55});
 
-      // Uzun 3D Saçlar (Üst, Arka, Sağ/Sol Tutamlar)
       drawM(M.hairTopF, mMul(hr, mTr(0,0.26,-0.04)), HAIR, {rough:0.75});
       drawM(M.hairBackF, mMul(hr, mTr(0,-0.10,-0.25)), HAIR, {rough:0.78});
       drawM(M.hairSideF, mMul(hr, mMul(mTr(-0.36,-0.16,0.04), mRZ(0.12))), HAIR, {rough:0.76});
@@ -823,8 +943,8 @@
 
       const blinkM = Math.sin(t * 0.9) > 0.96 ? 0.15 : 1.0;
       const blinkF = Math.sin(t * 1.1 + 2.0) > 0.96 ? 0.15 : 1.0;
-      const yOff = W < 640 ? 0.42 : 0.28;
-      const zDist = W < 640 ? -5.3 : -4.6;
+      const yOff = W < 640 ? 0.48 : 0.30;
+      const zDist = W < 640 ? -5.4 : -4.6;
 
       if (activeSpeaker === "me") {
         const root = mMul(mTr(0, yOff, zDist + 0.6), mMul(mRY(rotY), mRX(rotX)));
@@ -833,7 +953,6 @@
         const root = mMul(mTr(0, yOff, zDist + 0.6), mMul(mRY(rotY), mRX(rotX)));
         drawFemale(root, t, talkHer, blinkF);
       } else {
-        // İkili diyalog sahnesi: yan yana ve birbirine hafif dönük
         const sceneRoot = mMul(mTr(0, yOff, zDist), mMul(mRY(rotY), mRX(rotX)));
         const maleRoot = mMul(sceneRoot, mMul(mTr(-0.68, 0, 0), mRY(0.22)));
         const femRoot  = mMul(sceneRoot, mMul(mTr(0.68, 0, 0), mRY(-0.22)));
@@ -843,21 +962,27 @@
     }
 
     // =========================================================
-    // 4. OYUN MANTIGI & 50. BÖLÜM İYİ / KÖTÜ SON
+    // 4. ZORLU DENGE SİSTEMİ & ERKEN ÇÖKÜŞ / 50. BÖLÜM FİNALİ
     // =========================================================
     function updateStatsUI() {
       bond = Math.max(0, Math.min(100, bond));
       peace = Math.max(0, Math.min(100, peace));
+      money = Math.max(0, Math.min(100, money));
+
       bondVal.textContent = bond + "%";
       peaceVal.textContent = peace + "%";
+      moneyVal.textContent = money + "%";
+
       bondBar.style.width = bond + "%";
       peaceBar.style.width = peace + "%";
+      moneyBar.style.width = money + "%";
     }
 
-    function showDelta(db, dp) {
+    function showDelta(db, dp, dm) {
       const parts = [];
-      if (db !== 0) parts.push(`<span class="${db>0?'text-rose-300':'text-rose-500'}">${db>0?'+':''}${db} ❤️ Bağ</span>`);
-      if (dp !== 0) parts.push(`<span class="${dp>0?'text-amber-300':'text-amber-500'}">${dp>0?'+':''}${dp} ⚡ Huzur</span>`);
+      if (db !== 0) parts.push(`<span class="${db>0?'text-rose-300':'text-rose-500'}">${db>0?'+':''}${db} ❤️</span>`);
+      if (dp !== 0) parts.push(`<span class="${dp>0?'text-amber-300':'text-amber-500'}">${dp>0?'+':''}${dp} ⚡</span>`);
+      if (dm !== 0) parts.push(`<span class="${dm>0?'text-emerald-300':'text-emerald-500'}">${dm>0?'+':''}${dm} 💰</span>`);
       deltaToast.innerHTML = `<div class="delta-anim flex justify-center gap-3">${parts.join(' ')}</div>`;
     }
 
@@ -877,22 +1002,47 @@
           isTyping = false;
           if (onDone) onDone();
         }
-      }, 20);
+      }, 18);
     }
 
     storyText.addEventListener('click', () => {
       if (!isTyping) return;
       clearInterval(typingTimer);
       isTyping = false;
-      const lvl = RAW_LEVELS[levelIdx];
-      if (!waitingContinue && lvl && !lvl.isFinal) {
+      const lvl = LEVELS[levelIdx];
+      if (!waitingContinue && lvl && !lvl.isFinal && !gameOverReason) {
         storyText.textContent = lvl.text;
       }
     });
 
+    function renderEnding(isGood, customReason) {
+      choicesBox.innerHTML = "";
+      speakerPill.textContent = isGood ? "🏆 İYİ SON" : "💔 KÖTÜ SON";
+      speakerPill.className = isGood
+        ? "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-300 border border-emerald-400/40"
+        : "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/25 text-red-300 border border-red-400/40";
+
+      let finalTxt = "";
+      if (isGood) {
+        finalTxt = `Fırtınadan Sonra Güneş! 50 zorlu bölümü büyük fedakarlıklar ve dengeyle atlattın (%${bond} Bağ, %${peace} Huzur, %${money} Geçim). Ne sevginden ne gururundan ne de emeğinden vazgeçtin. Defne gülümseyerek elini tutuyor: "Seninle her şeye değer."`;
+      } else if (customReason) {
+        finalTxt = customReason;
+      } else {
+        finalTxt = `Sessiz Veda... 50 bölümün sonunda dengeyi kuramadın (%${bond} Bağ, %${peace} Huzur, %${money} Geçim). Aşk tek başına yetmedi; yorgunluk ve kırgınlık ağır bastı. Defne arkasını dönüp uzaklaşıyor...`;
+      }
+
+      typeText(finalTxt, "both", () => {
+        choicesBox.innerHTML = `
+          <button type="button" onclick="restartGame()" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-white text-black hover:opacity-90 active:scale-98 transition">
+            Tekrar Oyna (Yeni Strateji Dene)
+          </button>
+        `;
+      });
+    }
+
     function renderLevel() {
       waitingContinue = false;
-      const lvl = RAW_LEVELS[levelIdx];
+      const lvl = LEVELS[levelIdx];
       currentMode = lvl.mode;
       sceneFlash = 1;
       activeSpeaker = lvl.speaker;
@@ -914,36 +1064,20 @@
       dialogueCard.classList.remove('pop-in');
       void dialogueCard.offsetWidth;
       dialogueCard.classList.add('pop-in');
-
       choicesBox.innerHTML = "";
 
       if (lvl.isFinal) {
-        const isGood = bond >= 60 && peace >= 45;
-        speakerPill.textContent = isGood ? "🏆 İYİ SON" : "💔 KÖTÜ SON";
-        speakerPill.className = isGood
-          ? "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-300 border border-emerald-400/40"
-          : "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/25 text-red-300 border border-red-400/40";
-
-        const finalTxt = isGood
-          ? `Fırtınadan Sonra Güneş! 50 zorlu bölümü el ele atlattınız (%${bond} Bağ, %${peace} Huzur). Parasızlıkta, mesafede ve krizlerde birbirinizden vazgeçmediniz. Defne gülümseyerek elini tutuyor: "En güzel hikayemiz şimdi başlıyor."`
-          : `Sessiz Veda... 50 bölüm boyunca biriken kırgınlıklar, ihmal edilen anlar ve yorgunluk ağır bastı (%${bond} Bağ, %${peace} Huzur). Defne gözleri dolu bir şekilde arkasına bakmadan uzaklaşıyor. Belki başka bir zamanda, daha hazır olduğunda...`;
-
-        typeText(finalTxt, "both", () => {
-          choicesBox.innerHTML = `
-            <button type="button" onclick="restartGame()" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-white text-black hover:opacity-90 active:scale-98 transition">
-              Tekrar Oyna (Farklı Seçimler Dene)
-            </button>
-          `;
-        });
+        const isGood = bond >= 60 && peace >= 45 && money >= 45;
+        renderEnding(isGood, null);
         return;
       }
 
       typeText(lvl.text, lvl.speaker);
 
-      [lvl.c1, lvl.c2].forEach((choice) => {
+      lvl.choices.forEach((choice) => {
         const btn = document.createElement('button');
         btn.type = "button";
-        btn.className = "w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-white/10 hover:bg-white/20 border border-white/15 active:scale-[0.98] transition";
+        btn.className = "w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] bg-white/10 hover:bg-white/20 border border-white/15 active:scale-[0.98] transition leading-snug";
         btn.textContent = choice.label;
         btn.addEventListener('click', () => pickChoice(choice));
         choicesBox.appendChild(btn);
@@ -955,11 +1089,29 @@
       waitingContinue = true;
       bond += choice.bond;
       peace += choice.peace;
+      money += choice.money;
       updateStatsUI();
-      showDelta(choice.bond, choice.peace);
+      showDelta(choice.bond, choice.peace, choice.money);
 
       choicesBox.innerHTML = "";
       typeText(choice.reply, activeSpeaker, () => {
+        // Erken çöküş kontrolü!
+        if (bond <= 0) {
+          gameOverReason = `Seviye ${levelIdx + 1}'de İlişki Koptu! ❤️ Bağ %0'a düştü. Defne artık daha fazla dayanamayıp eşyalarını topladı ve gitti.`;
+          renderEnding(false, gameOverReason);
+          return;
+        }
+        if (peace <= 0) {
+          gameOverReason = `Seviye ${levelIdx + 1}'de Tükenmişlik! ⚡ Huzur %0'a düştü. Sürekli baskı ve stres yüzünden tamamen çöktün, ilişkiyi sürdürecek gücün kalmadı.`;
+          renderEnding(false, gameOverReason);
+          return;
+        }
+        if (money <= 0) {
+          gameOverReason = `Seviye ${levelIdx + 1}'de Ekonomik Çöküş! 💰 Geçim %0'a düştü. Borçlar ve faturalar altında ezildiniz, ortak hayatınız dağıldı.`;
+          renderEnding(false, gameOverReason);
+          return;
+        }
+
         const nextBtn = document.createElement('button');
         nextBtn.type = "button";
         nextBtn.className = "w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-white text-black hover:opacity-90 active:scale-[0.98] transition";
@@ -974,8 +1126,10 @@
 
     function restartGame() {
       levelIdx = 0;
-      bond = 60;
-      peace = 60;
+      bond = 55;
+      peace = 55;
+      money = 50;
+      gameOverReason = null;
       updateStatsUI();
       renderLevel();
     }
