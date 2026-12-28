@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zorlu Yollar • 50 Bölümlük 3D İlişki Hikayesi</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090b10;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatDelta {
+      0% { opacity: 0; transform: translateY(6px); }
+      20% { opacity: 1; transform: translateY(0); }
+      80% { opacity: 1; transform: translateY(-6px); }
+      100% { opacity: 0; transform: translateY(-12px); }
+    }
+    .delta-anim {
+      animation: floatDelta 1.5s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full text-white font-sans">
+
+  <!-- Arka Plan Sahne Canvas -->
+  <canvas id="bg-canvas" class="fixed inset-0 w-full h-full z-0"></canvas>
+
+  <!-- 3D WebGL Karakterler Canvas -->
+  <canvas id="gl-canvas" class="fixed inset-0 w-full h-full z-10"></canvas>
+
+  <!-- Üst HUD: Seviye + İlişki & Huzur Barları -->
+  <header class="fixed top-0 left-0 right-0 z-30 px-3 sm:px-5 pt-3 pb-2 space-y-2 pointer-events-none">
+    <div class="flex items-center justify-between gap-2">
+      <div class="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs">
+        <span id="level-badge" class="font-semibold text-white">Seviye 1 / 50</span>
+        <span class="text-white/35">•</span>
+        <span id="scene-label" class="text-white/75 truncate max-w-[125px] sm:max-w-xs">Yağmurlu Kafe</span>
+      </div>
+
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button id="restart-btn" type="button" class="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs text-white/85 hover:bg-black/75 active:scale-95 transition">
+          Başa Dön
+        </button>
+      </div>
+    </div>
+
+    <!-- İstatistik Barları -->
+    <div class="grid grid-cols-2 gap-2 max-w-md mx-auto">
+      <div class="px-2.5 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/12">
+        <div class="flex items-center justify-between text-[11px] mb-1">
+          <span class="text-rose-300 font-medium">❤️ İlişki Bağı</span>
+          <span id="bond-val" class="font-mono text-white/90">60%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-white/15 overflow-hidden">
+          <div id="bond-bar" class="h-full bg-rose-400 transition-all duration-400" style="width: 60%"></div>
+        </div>
+      </div>
+
+      <div class="px-2.5 py-1.5 rounded-xl bg-black/50 backdrop-blur-md border border-white/12">
+        <div class="flex items-center justify-between text-[11px] mb-1">
+          <span class="text-amber-300 font-medium">⚡ Huzur & Güç</span>
+          <span id="peace-val" class="font-mono text-white/90">60%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-white/15 overflow-hidden">
+          <div id="peace-bar" class="h-full bg-amber-400 transition-all duration-400" style="width: 60%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="delta-toast" class="text-center text-xs font-semibold h-4"></div>
+  </header>
+
+  <!-- Alt Sohbet Balonu ve Seçimler -->
+  <main class="fixed bottom-3 left-0 right-0 z-30 px-3 sm:px-5 flex flex-col items-center pointer-events-none">
+    <div id="dialogue-card" class="pointer-events-auto relative w-full max-w-md rounded-2xl bg-black/72 backdrop-blur-xl border border-white/20 p-4 shadow-2xl pop-in">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <span id="speaker-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30">
+          Sen
+        </span>
+        <span class="text-[11px] text-white/45">360° için sürükle</span>
+      </div>
+
+      <p id="story-text" class="text-sm leading-relaxed text-white/95 min-h-[3.2rem] cursor-pointer"></p>
+
+      <!-- Seçim Butonları -->
+      <div id="choices-box" class="mt-3 space-y-2"></div>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================
+    // 1. 50 SEVİYELİK İNTERAKTİF İLİŞKİ HİKAYESİ
+    // =========================================================
+    const RAW_LEVELS = [
+      // PERDE 1: İLK KIVILCIM VE GERÇEK HAYAT (1-10)
+      {
+        scene: "Yağmurlu Kafe", mode: "rain", speaker: "both",
+        text: "Dışarıda bardaktan boşalırcasına yağmur var. Defne masanın karşısında titriyor, cebindeki son parayla sadece bir kahve alabiliyorsun.",
+        c1: { label: "Tek kahve söyle, ellerini ısıtması için ona uzat", bond: 6, peace: -2, reply: "Defne gülümseyip bardağı iki eliyle kavradı: 'Seninle tek bardak bile yeter.'" },
+        c2: { label: "Param az diyerek çabucak kalkmayı teklif et", bond: -6, peace: 3, reply: "Defne biraz bozuldu ama belli etmemeye çalışıp çantasını topladı." }
+      },
+      {
+        scene: "Gece Masası", mode: "room", speaker: "me",
+        text: "İşten çok geç döndün. Yarın sabah önemli bir sunumun var ama Defne sana sesli mesaj atmış: 'Çok yalnız hissediyorum, konuşabilir miyiz?'",
+        c1: { label: "Uykundan feragat et, 20 dakika görüntülü ara", bond: 7, peace: -5, reply: "Yorgunluğuna değdi; sesini duyunca rahatlayıp uyuyakaldı." },
+        c2: { label: "'Yarın konuşalım, işim var' yazıp kapat", bond: -7, peace: 5, reply: "Sabah uyandığında sadece soğuk bir 'Günaydın' mesajı vardı." }
+      },
+      {
+        scene: "Otobüs Durağı", mode: "tram", speaker: "her",
+        text: "Defne: 'Bazen gelecekten çok korkuyorum. İkimiz de sürekli koşuşturuyoruz, birbirimize ne zaman vakit ayıracağız?'",
+        c1: { label: "'Bu fırtına geçici, elini bırakmayacağım' de", bond: 6, peace: 2, reply: "Gözleri doldu ama başını omzuna yaslayıp derin bir nefes aldı." },
+        c2: { label: "'Abartma, herkes böyle yaşıyor' diyerek geçiştir", bond: -8, peace: -2, reply: "Defne sustu ve yol boyunca camdan dışarı baktı." }
+      },
+      {
+        scene: "Küçük Mutfak", mode: "room", speaker: "both",
+        text: "Birlikte makarna yaparken yanlışlıkla tuzluğu devirdin, yemek mahvoldu. İkiniz de açsınız ve saat gece 11.",
+        c1: { label: "Gülüp geç, tost yapıp şakalaşmaya başla", bond: 5, peace: 5, reply: "Kriz bir anda kahkahaya dönüştü; en güzel akşam yemeği oldu." },
+        c2: { label: "Kendi kendine sinirlenip sessizliğe gömül", bond: -4, peace: -6, reply: "Ortam gerildi, Defne masayı sessizce toplamaya koyuldu." }
+      },
+      {
+        scene: "Arkadaş Buluşması", mode: "cinema", speaker: "her",
+        text: "Defne'nin arkadaşları pahalı bir mekana gitmiş. Hesap yüksek gelince herkes kendi payını ödüyor ama senin kartın limit uyarısı veriyor.",
+        c1: { label: "Defne'ye dürüstçe fısılda, durumu saklama", bond: 6, peace: -2, reply: "Defne elini sıkıp 'Hiç sorun değil, hallederiz' diyerek destek oldu." },
+        c2: { label: "Gurur yapıp başka karttan borçla öde", bond: -2, peace: -8, reply: "Akşam kurtuldu ama ertesi gün ekstre stresi uykularını kaçırdı." }
+      },
+      {
+        scene: "Sisli İskele", mode: "pier", speaker: "me",
+        text: "Ailen seni arayıp 'Önce işini yoluna koy, ilişki sonra gelir' diye baskı yapıyor. Defne ise yan bankta seni bekliyor.",
+        c1: { label: "Ailene sınır koy: 'Defne benim hayatımın parçası'", bond: 7, peace: -3, reply: "İçin biraz burkulsa da Defne'nin yanına dimdik döndün." },
+        c2: { label: "Aileni onaylayıp Defne'ye soğuk davran", bond: -8, peace: -4, reply: "Defne bir şeylerin ters gittiğini hemen anladı ve mesafe koydu." }
+      },
+      {
+        scene: "Sınav Sabahı", mode: "sunrise", speaker: "her",
+        text: "Defne'nin çok önemli bir sunumu/sınavı var ve panik atak geçiriyor: 'Ya yapamazsam?'",
+        c1: { label: "Onunla birlikte nefes egzersizi yap, motive et", bond: 6, peace: 4, reply: "Sakinleşti ve sana sarılıp 'İyi ki varsın' dedi." },
+        c2: { label: "'Benim de işim var, odaklanmalısın' deyip çık", bond: -7, peace: 2, reply: "Sınava morali bozuk girdi, akşam sana kırgın olduğunu söyledi." }
+      },
+      {
+        scene: "Trafik Sıkışıklığı", mode: "rain", speaker: "both",
+        text: "Yıldönümü için sözleştiğiniz yere metro arızası yüzünden 45 dakika geç kaldın. Defne kapıda ıslanmış bekliyor.",
+        c1: { label: "Bahane üretmeden sarıl ve samimiyetle özür dile", bond: 5, peace: 2, reply: "Öfkesi sarıldığın an eridi: 'Bir daha haber ver yeter.'" },
+        c2: { label: "Belediyeye ve trafiğe söylenip suçu dışarı at", bond: -5, peace: -4, reply: "Gece boyunca gerginlik devam etti." }
+      },
+      {
+        scene: "Yıldızlı Balkon", mode: "stars", speaker: "her",
+        text: "Defne: 'Sence 5 yıl sonra nerede olacağız? Bazen hayallerimiz uyuşmuyor gibi hissediyorum.'",
+        c1: { label: "Ortak hayallerinizi konuşup plan yap", bond: 7, peace: 4, reply: "Gece yarısına kadar küçük bir deftere hayallerinizi yazdınız." },
+        c2: { label: "'Şimdiden 5 yıl sonrasını düşünemem' de", bond: -6, peace: -1, reply: "Defne iç çekti ve konuyu kapattı." }
+      },
+      {
+        scene: "Ay Sonu Hesabı", mode: "room", speaker: "me",
+        text: "Kira, faturalar derken bu ay tatil planınız iptal oldu. Defne çok hevesliydi.",
+        c1: { label: "Evde mum ışığında ucuz ama özel bir gece hazırla", bond: 8, peace: 3, reply: "Defne gözyaşlarıyla güldü: 'Otelden bin kat daha güzel.'" },
+        c2: { label: "Hiçbir şey yapma, 'Param yok' deyip yat", bond: -7, peace: -5, reply: "O gece ikiniz de sırtınızı dönüp uyudunuz." }
+      },
+
+      // PERDE 2: GEÇİM DERDİ VE ZAMAN BASKISI (11-20)
+      {
+        scene: "Ofis / Çalışma Masası", mode: "room", speaker: "me",
+        text: "Patronun hafta sonu ekstra mesai istiyor. Defne ile aylardır ilk kez Pazar pikniği yapacaktınız.",
+        c1: { label: "Defne'ye durumu anlat, Cumartesi akşamı telafi sözü ver", bond: 3, peace: 4, reply: "Anlayış gösterdi ama yüzündeki hayal kırıklığını gördün." },
+        c2: { label: "Son dakika iptal mesajı at ve telefonu sessize al", bond: -9, peace: -3, reply: "Pazar akşamı 12 cevapsız arama ve kırgın bir ses tonu buldun." }
+      },
+      {
+        scene: "Rüzgarlı Sahil", mode: "pier", speaker: "her",
+        text: "Defne: 'Son zamanlarda sadece sorunlarını anlatıyorsun, benim günümün nasıl geçtiğini hiç sormuyorsun.'",
+        c1: { label: "Haklı olduğunu kabul et ve onu dinlemeye odaklan", bond: 8, peace: 2, reply: "Defne ilk kez gerçekten anlaşıldığını hissetti." },
+        c2: { label: "'Ben senin için çalışıyorum, nankörlük etme' de", bond: -12, peace: -6, reply: "Büyük bir kavga çıktı; günlerce birbirinize yazamadınız." }
+      },
+      {
+        scene: "Hastane Koridoru", mode: "lighthouse", speaker: "both",
+        text: "Aniden rahatsızlandın ve acilde serum alıyorsun. Defne işinden izin alıp koşa koşa yanına geldi.",
+        c1: { label: "Zayıf görünmekten çekinme, teşekkür edip elini tut", bond: 8, peace: 4, reply: "'Senin yanında güçlü olmak zorunda değilsin' dedi." },
+        c2: { label: "'Neden geldin, işinden olacaksın' diye çıkış", bond: -5, peace: -4, reply: "İyi niyetle geldiği için üzüldü ve sessizce köşeye oturdu." }
+      },
+      {
+        scene: "Eski Tramvay", mode: "tram", speaker: "her",
+        text: "Defne iş yerinde bir haksızlığa uğramış ve istifa etmeyi düşünüyor. Maddi olarak zorlanacağınızı biliyorsun.",
+        c1: { label: "'Arkandayım, gerekirse iki işte çalışırım' de", bond: 9, peace: -4, reply: "Defne'nin gözleri parladı: 'Seninle her zorluğa varım.'" },
+        c2: { label: "'Sakın istifa etme, bu devirde iş bulunmaz' diye bastır", bond: -6, peace: 3, reply: "Kendini yalnız hissetti ve konuşmayı kesti." }
+      },
+      {
+        scene: "Karanlık Orman Yolu", mode: "forest", speaker: "me",
+        text: "Kafan çok dolu, tek başına yürüyüşe çıktın. Telefonun çalıyor, arayan Defne.",
+        c1: { label: "Aç ve 'Biraz bunaldım ama sesini duymak iyi geldi' de", bond: 6, peace: 4, reply: "Kısa ama iyileştirici bir sohbet oldu." },
+        c2: { label: "Meşgule at, sabaha kadar kimseyle konuşma", bond: -7, peace: -5, reply: "Meraktan uyuyamamış, sabah gözleri kıpkırmızıydı." }
+      },
+      {
+        scene: "Terk Edilmiş Çatı", mode: "rooftop", speaker: "both",
+        text: "Şehrin ışıklarına bakarken Defne eski bir korkusunu açtı: 'Ya bir gün benden sıkılırsan?'",
+        c1: { label: "Gözlerinin içine bakıp neden onu sevdiğini anlat", bond: 8, peace: 5, reply: "Rüzgar soğuktu ama kalbi sıcacık oldu." },
+        c2: { label: "'Saçmalama, böyle sorular sorma' deyip gül", bond: -6, peace: -2, reply: "Sorusu havada asılı kaldı, güvensizliği büyüdü." }
+      },
+      {
+        scene: "Pazar Pazarı", mode: "sunrise", speaker: "her",
+        text: "Bütçeniz kısıtlı olduğu için ikinci el eşya bakıyorsunuz. Yanınızdan lüks giyimli eski bir tanıdığın geçiyor.",
+        c1: { label: "Utanma, Defne'nin elini daha sıkı tut ve selam ver", bond: 7, peace: 6, reply: "Defne senin bu özgüvenine ve doğallığına hayran kaldı." },
+        c2: { label: "Saklanmaya çalışıp Defne'nin elini bırak", bond: -9, peace: -6, reply: "Defne elini çekti: 'Benden mi utanıyorsun?'" }
+      },
+      {
+        scene: "Gece Yarısı Mutfağı", mode: "room", speaker: "me",
+        text: "Unuttuğun bir fatura yüzünden elektrikler kesildi. Ev zifiri karanlık.",
+        c1: { label: "Feneri yak, gölge oyunu yapıp ortamı yumuşat", bond: 6, peace: 4, reply: "Karanlıkta bile kahkaha atmayı başardınız." },
+        c2: { label: "Sinirden kapıyı çarpıp dışarı çık", bond: -7, peace: -7, reply: "Defne karanlıkta tek başına ağlayarak bekledi." }
+      },
+      {
+        scene: "Sinema Çıkışı", mode: "cinema", speaker: "her",
+        text: "Filmde aldatma teması vardı. Defne çıkışta durgun: 'İnsanlar neden bu kadar kolay vazgeçiyor?'",
+        c1: { label: "'Zorlukta kaçanlar zaten sevmemiştir' de", bond: 6, peace: 3, reply: "Başını sallayıp koluna girdi." },
+        c2: { label: "'Bazen şartlar insanı zorluyor' diye savun", bond: -6, peace: -2, reply: "Defne'nin içine şüphe tohumu düştü." }
+      },
+      {
+        scene: "Fırtınalı Gece", mode: "lighthouse", speaker: "both",
+        text: "20. Bölüm Dönüm Noktası: İkiniz de çok yorgunsunuz. Birikmiş küçük kırgınlıklar patlamak üzere.",
+        c1: { label: "Oturup suçlamadan 'Biz' diliyle konuşmayı teklif et", bond: 9, peace: 6, reply: "Saatlerce konuştunuz ve fırtınayı atlattınız." },
+        c2: { label: "Eski defterleri açıp birbirinizi suçlayın", bond: -10, peace: -9, reply: "Evin duvarları bile buz kesti." }
+      },
+
+      // PERDE 3: GÜVEN TESTİ VE MESAFELER (21-30)
+      {
+        scene: "Telefon Ekranı", mode: "room", speaker: "her",
+        text: "İş yerinden bir kadın arkadaşın gece geç saatte sana iş dışı samimi bir mesaj atmış. Defne tesadüfen gördü.",
+        c1: { label: "Şeffaf ol, mesajı göster ve ertesi gün sınırını çiz", bond: 8, peace: 3, reply: "Dürüstlüğün Defne'nin tüm şüphesini sildi." },
+        c2: { label: "'Telefonumu mu karıştırıyorsun?' diye saldırıya geç", bond: -12, peace: -7, reply: "Güven duvarında derin bir çatlak oluştu." }
+      },
+      {
+        scene: "Tren Garı", mode: "tram", speaker: "both",
+        text: "İşin gereği 3 haftalık şehir dışı görevine gitmen gerekiyor. Vedalaşma vakti.",
+        c1: { label: "Cebine küçük bir el yazısı not bırakıp sarıl", bond: 8, peace: 4, reply: "Trende o notu okuyup sana gözyaşlarıyla fotoğraf attı." },
+        c2: { label: "Aceleyle 'Görüşürüz' deyip trene bin", bond: -5, peace: -3, reply: "Ayrılık anı çok soğuk ve eksik kaldı." }
+      },
+      {
+        scene: "Uzak Şehir Oteli", mode: "rain", speaker: "me",
+        text: "Mesafe zorluyor. İş arkadaşların bara gidiyor, Defne ise seni aramak istiyor.",
+        c1: { label: "Odaya dön, Defne ile uzun bir gece sohbeti yap", bond: 7, peace: 2, reply: "Mesafeler o gece hiç hissedilmedi." },
+        c2: { label: "'Şarjım bitiyor' yalanını söyleyip mekana git", bond: -10, peace: -6, reply: "Sosyal medyada görülünce büyük bir güven krizi çıktı." }
+      },
+      {
+        scene: "Kıskançlık Krizi", mode: "forest", speaker: "her",
+        text: "Defne'nin eski bir okul arkadaşı ona kahve içmeyi teklif etmiş. Defne sana danışıyor.",
+        c1: { label: "'Sana güveniyorum ama rahatsız olduğumu bil' de", bond: 7, peace: 3, reply: "Defne teklifi nazikçe reddetti: 'Senin huzurun her şeyden önemli.'" },
+        c2: { label: "Yasaklar koyup bağırarak telefonu kapat", bond: -9, peace: -7, reply: "Baskı altında hissedip geri çekildi." }
+      },
+      {
+        scene: "Dönüş Sürprizi", mode: "sunrise", speaker: "both",
+        text: "Görev erken bitti ve haber vermeden Defne'nin kapısına geldin.",
+        c1: { label: "Elinde en sevdiği çiçekle kapıyı çal", bond: 9, peace: 7, reply: "Kapıyı açtığı an boynuna atladı!" },
+        c2: { label: "Eve gidip uyudun, akşam haber verdin", bond: -4, peace: 3, reply: "'Neden hemen gelmedin?' diye sitem etti." }
+      },
+      {
+        scene: "Aile Yemeği", mode: "cinema", speaker: "both",
+        text: "Defne'nin ailesiyle ilk kez yemektesin. Babası mesleğini ve gelirini küçümser gibi sorular soruyor.",
+        c1: { label: "Saygını bozmadan emeğini ve hedeflerini anlat", bond: 8, peace: 4, reply: "Defne masanın altından elini sıkıp gururla baktı." },
+        c2: { label: "Masadan sertçe kalkıp ortamı terk et", bond: -8, peace: -7, reply: "Defne ailesiyle senin aranda sıkışıp kaldı." }
+      },
+      {
+        scene: "Boş Sokak", mode: "rain", speaker: "me",
+        text: "Maddi bir borç yüzünden moralin sıfır. Erkeklik gururun yüzünden kimseye anlatamıyorsun.",
+        c1: { label: "Defne'ye açıl, yükünü onunla paylaş", bond: 7, peace: 5, reply: "'Biz bir takımız, tek başına taşımayacaksın' dedi." },
+        c2: { label: "İçine kapan ve Defne'ye sebepsiz yere ters davran", bond: -8, peace: -6, reply: "Defne ne yaptığını anlayamayıp ağladı." }
+      },
+      {
+        scene: "Yıldızlı Tepe", mode: "stars", speaker: "her",
+        text: "Defne: 'Bazen çok sessizleşiyorsun, o anlarda beni sevmediğini sanıyorum.'",
+        c1: { label: "'Sessizliğim senden değil, yorgunluğumdan' diye açıkla", bond: 7, peace: 4, reply: "Yanlış anlama tamamen ortadan kalktı." },
+        c2: { label: "'Her şeyi üzerine alınma' de", bond: -6, peace: -3, reply: "Aradaki mesafe biraz daha açıldı." }
+      },
+      {
+        scene: "Eski Fotoğraflar", mode: "room", speaker: "both",
+        text: "İlk tanıştığınız günkü fotoğraflara bakıyorsunuz. İkiniz de çok değişmişsiniz.",
+        c1: { label: "'O günden beri daha çok olgunlaştık ve güçlendik' de", bond: 6, peace: 5, reply: "Birbirinize gülümseyip sarıldınız." },
+        c2: { label: "'Eskiden daha mutluyduk' deyip iç çek", bond: -6, peace: -4, reply: "Odaya hüzünlü bir sessizlik çöktü." }
+      },
+      {
+        scene: "İskele Fırtınası", mode: "pier", speaker: "her",
+        text: "30. Bölüm Sınavı: Defne 'İkimiz de tükendik mi sence?' diye soruyor.",
+        c1: { label: "'Tükenmedik, sadece nefes almaya ihtiyacımız var' de", bond: 8, peace: 5, reply: "Birbirinizin gözünde hala o ilk ışığı gördünüz." },
+        c2: { label: "'Bilmiyorum, artık çok yoruldum' de", bond: -11, peace: -8, reply: "İlişki uçurumun kenarına geldi." }
+      },
+
+      // PERDE 4: KRİZ VE KIRILMA NOKTASI (31-40)
+      {
+        scene: "İşten Çıkarılma", mode: "lighthouse", speaker: "me",
+        text: "Şirket küçülmeye gitti ve işini kaybettin. Dünyan başına yıkılmış gibi.",
+        c1: { label: "Hemen yeni CV hazırla, Defne'den moral desteği iste", bond: 6, peace: 4, reply: "Defne yanında oturup seninle iş ilanlarına baktı." },
+        c2: { label: "Günlerce yataktan çıkma, Defne'yi kendinden uzaklaştır", bond: -9, peace: -9, reply: "Depresyonun ikinizi de dibe çekmeye başladı." }
+      },
+      {
+        scene: "Büyük Fırsat", mode: "rooftop", speaker: "her",
+        text: "Defne'ye başka bir şehirde harika bir iş teklifi geldi. Senin ise burada düzenin var.",
+        c1: { label: "'Senin hayalin benim de hayalim, gitmeni isterim' de", bond: 9, peace: 2, reply: "Defne gözyaşlarıyla: 'Senin gibi birini nasıl buldum ben?'" },
+        c2: { label: "'Gidersen bu ilişki biter' diye ültimatom ver", bond: -12, peace: -7, reply: "Defne büyük bir hayal kırıklığı yaşadı." }
+      },
+      {
+        scene: "Kira Günü", mode: "room", speaker: "both",
+        text: "Kira günü geldi ve paranız yetmiyor. Defne kendi birikimini masaya koydu.",
+        c1: { label: "Gururu bir kenara bırak, teşekkür edip 'Borcum olsun' de", bond: 7, peace: 5, reply: "'Bizim paramız var, senin benim yok' dedi." },
+        c2: { label: "'Kimseden para almam!' diye masaya vur", bond: -8, peace: -8, reply: "Gururun yüzünden evdeki huzur tamamen bozuldu." }
+      },
+      {
+        scene: "Gece Yarısı Kavgası", mode: "rain", speaker: "both",
+        text: "Küçük bir bulaşık meselesi tüm birikmiş stresin patlamasına dönüştü. Sesler yükseliyor.",
+        c1: { label: "Derin nefes al: 'Dur, seni kırmak istemiyorum' de", bond: 8, peace: 6, reply: "Kavga anında durdu, ikiniz de sakinleşip sarıldınız." },
+        c2: { label: "Son sözü söylemek için daha ağır konuş", bond: -12, peace: -9, reply: "Söylenen sözler gece boyunca kalpte yara bıraktı." }
+      },
+      {
+        scene: "Sessiz Sabah", mode: "pier", speaker: "me",
+        text: "Dünkü gerginlikten sonra sabah uyandın. Defne mutfakta sessizce çay demliyor.",
+        c1: { label: "Arkadan sarıl ve öperek özür dile", bond: 8, peace: 6, reply: "Defne arkasını dönüp başını göğsüne yasladı." },
+        c2: { label: "Hiçbir şey olmamış gibi evden çık", bond: -7, peace: -5, reply: "Soğukluk gün boyu büyüdü." }
+      },
+      {
+        scene: "Mülakat Günü", mode: "sunrise", speaker: "me",
+        text: "Yeni bir iş için son mülakata giriyorsun. Çok heyecanlısın.",
+        c1: { label: "Defne'nin sabah verdiği şans bilekliğine dokunup gir", bond: 5, peace: 7, reply: "Mülakat harika geçti, özgüvenin yerine geldi!" },
+        c2: { label: "Stresten Defne'ye 'Bana yazma, dikkatim dağılıyor' de", bond: -5, peace: -3, reply: "Mülakat bitti ama aranızda burukluk kaldı." }
+      },
+      {
+        scene: "Güzel Haber", mode: "cinema", speaker: "both",
+        text: "İş kabul edildi! İlk iş olarak Defne'yi aradın.",
+        c1: { label: "'Bu başarı ikimizin, akşam kutluyoruz!' de", bond: 8, peace: 8, reply: "Telefonda sevinç çığlığı attı!" },
+        c2: { label: "'İşe girdim, artık çok yoğun olacağım' de", bond: -4, peace: 2, reply: "Sevindi ama yine yalnız kalmaktan korktu." }
+      },
+      {
+        scene: "Hastane Gecesi", mode: "lighthouse", speaker: "her",
+        text: "Bu kez Defne'nin annesi rahatsızlandı. Defne çok korkuyor ve ağlıyor.",
+        c1: { label: "Bütün işlerini ertele, sabaha kadar yanında nöbet tut", bond: 10, peace: 3, reply: "Defne: 'Zor günümde yanımda olan tek insansın.'" },
+        c2: { label: "'Geçmiş olsun, haber verirsin' deyip eve git", bond: -12, peace: -4, reply: "Defne o gece seni asla affetmeyecek gibi hissetti." }
+      },
+      {
+        scene: "Orman Kulübesi", mode: "forest", speaker: "both",
+        text: "Hafta sonu şehirden kaçtınız. Telefonlar çekmiyor, sadece doğa var.",
+        c1: { label: "Telefonları kapatın, ateş başında sabaha kadar sohbet edin", bond: 8, peace: 8, reply: "Ruhunuz dinlendi, yeniden aşık olmuş gibiydiniz." },
+        c2: { label: "Sürekli internet çeksin diye tepeye çıkıp iş kontrol et", bond: -6, peace: -5, reply: "Defne tek başına ateşin başında oturdu." }
+      },
+      {
+        scene: "40. Bölüm Hesaplaşması", mode: "rooftop", speaker: "her",
+        text: "Defne: 'Çok fırtına atlattık. Artık sadece şunu bilmek istiyorum: Benimle bir ömür yürümeye hazır mısın?'",
+        c1: { label: "'Her halinle, her zorluğunla evet' de", bond: 10, peace: 6, reply: "Gözlerinden mutluluk yaşları süzüldü." },
+        c2: { label: "'Hala tam emin değilim, zamana bırakalım' de", bond: -12, peace: -7, reply: "Defne'nin omzu düştü, umudu kırıldı." }
+      },
+
+      // PERDE 5: YENİDEN İNŞA VE BÜYÜK FİNAL (41-50)
+      {
+        scene: "Yeni Ev Arayışı", mode: "sunrise", speaker: "both",
+        text: "Ortak bir yaşam için küçük, sade bir ev geziyorsunuz. Emlakçı fiyatın arttığını söylüyor.",
+        c1: { label: "'Küçük olsun ama bizim olsun, el ele büyütürüz' de", bond: 7, peace: 4, reply: "Defne gülümsedi: 'Eşyayı değil, huzuru taşırız.'" },
+        c2: { label: "Sinirlenip 'Bu şartlarda hiçbir şey olmaz' de", bond: -7, peace: -6, reply: "Hevesiniz kaçtı, sessizce döndünüz." }
+      },
+      {
+        scene: "Taşınma Yorucu", mode: "room", speaker: "both",
+        text: "Koliler arasında kayboldunuz. Her yer toz içinde, ikiniz de bitkinsiniz.",
+        c1: { label: "Müzik aç, koli bandıyla dans edip Defne'yi güldür", bond: 7, peace: 7, reply: "Yorgunluk yerini kahkahaya bıraktı." },
+        c2: { label: "Her şeye söylenerek kolileri fırlat", bond: -6, peace: -7, reply: "Defne sessizce eşyaları tek başına yerleştirdi." }
+      },
+      {
+        scene: "Komşu Ziyareti", mode: "tram", speaker: "her",
+        text: "Defne kendi arkadaş grubunu eve davet etmek istiyor ama ev hala dağınık.",
+        c1: { label: "'Beraber 1 saatte toplarız, arkadaşların gelsin' de", bond: 6, peace: 4, reply: "Birlikte harika bir ekip oldunuz." },
+        c2: { label: "'Kimseyi istemiyorum, yorgunum' diye kestirip at", bond: -6, peace: -3, reply: "Defne davetini iptal etmek zorunda kaldı." }
+      },
+      {
+        scene: "Karanlık Sokak", mode: "rain", speaker: "me",
+        text: "Gece geç saatte Defne'nin telefonu kapanmış, eve dönmedi. Yağmur yağıyor.",
+        c1: { label: "Şemsiyeni alıp durağa doğru yürüyerek onu karşıla", bond: 9, peace: 4, reply: "Seni durakta görünce şaşkınlıktan boynuna sarıldı." },
+        c2: { label: "Evde bekle, gelince 'Neredesin?' diye hesap sor", bond: -7, peace: -5, reply: "Zaten şarjı bitmişti, sorgulanmak onu üzdü." }
+      },
+      {
+        scene: "Yıldızlı Gece", mode: "stars", speaker: "her",
+        text: "Defne sana eski bir günlük defteri uzattı: 'Tanıştığımız ilk günden beri senin için yazdıklarım.'",
+        c1: { label: "Dikkatle oku, en sevdiğin satırı sesli söyle", bond: 8, peace: 6, reply: "O gece kalpleriniz hiç olmadığı kadar yakındı." },
+        c2: { label: "'Sonra okurum' deyip masanın köşesine bırak", bond: -8, peace: -4, reply: "Defteri sessizce geri alıp çantasına koydu." }
+      },
+      {
+        scene: "Son İş Stresi", mode: "room", speaker: "me",
+        text: "Büyük bir projenin son gecesi. Gözlerin kapanıyor ama teslim etmen lazım.",
+        c1: { label: "Defne'nin getirdiği kahveyi içip alnından öp", bond: 6, peace: 5, reply: "Desteğiyle projeyi tam zamanında bitirdin." },
+        c2: { label: "Stresle 'Beni rahat bırakın!' diye bağır", bond: -8, peace: -6, reply: "Kahve fincanı masada soğudu." }
+      },
+      {
+        scene: "Sahil Yürüyüşü", mode: "pier", speaker: "both",
+        text: "47. Bölüm: Geçmişe bakıyorsunuz. Tüm kavgalar, parasızlıklar, uykusuz geceler...",
+        c1: { label: "'İyi ki vazgeçmedik, her şeye değdi' de", bond: 8, peace: 6, reply: "Defne elini sımsıkı tuttu." },
+        c2: { label: "'Çok yıprandık, bazen keşke diyorum' de", bond: -10, peace: -8, reply: "Sözlerin deniz rüzgarından bile soğuktu." }
+      },
+      {
+        scene: "Son Hazırlık", mode: "cinema", speaker: "me",
+        text: "48. Bölüm: Cebinde küçük ama anlamlı bir yüzük/hediye kutusu var. Kalbin yerinden çıkacak.",
+        c1: { label: "Heyecanını gizleme, en doğal halinle buluşmaya git", bond: 7, peace: 6, reply: "İçinde tarifsiz bir huzur var." },
+        c2: { label: "Korkuya kapılıp kutuyu evde bırak", bond: -9, peace: -6, reply: "Büyük adımdan yine kaçtın." }
+      },
+      {
+        scene: "Büyük Yüzleşme", mode: "rooftop", speaker: "both",
+        text: "49. Bölüm: İlk kez hayallerinizi konuştuğunuz o çatıdasınız. Defne gözlerinin içine bakıyor.",
+        c1: { label: "Tüm kalbinle konuş: 'Fırtınalar geçti, artık limanımız belli'", bond: 10, peace: 8, reply: "Şehrin bütün ışıkları o an sizin için yandı." },
+        c2: { label: "Gözlerini kaçır: 'Sanırım ikimiz de farklı yönlere gidiyoruz'", bond: -15, peace: -10, reply: "Sessizlik her şeyi anlattı..." }
+      },
+      {
+        scene: "Büyük Final", mode: "sunrise", speaker: "both",
+        isFinal: true
+      }
+    ];
+
+    let levelIdx = 0;
+    let bond = 60;
+    let peace = 60;
+    let typingTimer = null;
+    let isTyping = false;
+    let waitingContinue = false;
+
+    const levelBadge = document.getElementById('level-badge');
+    const sceneLabel = document.getElementById('scene-label');
+    const bondVal = document.getElementById('bond-val');
+    const peaceVal = document.getElementById('peace-val');
+    const bondBar = document.getElementById('bond-bar');
+    const peaceBar = document.getElementById('peace-bar');
+    const deltaToast = document.getElementById('delta-toast');
+    const speakerPill = document.getElementById('speaker-pill');
+    const storyText = document.getElementById('story-text');
+    const choicesBox = document.getElementById('choices-box');
+    const dialogueCard = document.getElementById('dialogue-card');
+    const restartBtn = document.getElementById('restart-btn');
+
+    // =========================================================
+    // 2. ARKA PLAN SAHNE MOTORU
+    // =========================================================
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const glCanvas = document.getElementById('gl-canvas');
+
+    let W = window.innerWidth, H = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const MODES = {
+      room:       { top: "#111625", bottom: "#271b2e", rim: [0.96, 0.62, 0.04] },
+      rain:       { top: "#09131f", bottom: "#13293d", rim: [0.22, 0.74, 0.97] },
+      tram:       { top: "#1a1118", bottom: "#3b1d2a", rim: [0.98, 0.44, 0.52] },
+      pier:       { top: "#0c1c24", bottom: "#1c3b47", rim: [0.18, 0.83, 0.75] },
+      forest:     { top: "#08140e", bottom: "#143022", rim: [0.64, 0.90, 0.21] },
+      rooftop:    { top: "#090f24", bottom: "#192a56", rim: [0.38, 0.65, 0.98] },
+      cinema:     { top: "#170f0a", bottom: "#382214", rim: [0.98, 0.75, 0.14] },
+      lighthouse: { top: "#0a111a", bottom: "#1e3246", rim: [0.49, 0.83, 0.99] },
+      stars:      { top: "#050714", bottom: "#151a38", rim: [0.88, 0.91, 0.96] },
+      sunrise:    { top: "#291520", bottom: "#d97706", rim: [0.99, 0.90, 0.54] }
+    };
+
+    let currentMode = "rain";
+    let sceneFlash = 0;
+
+    const particles = Array.from({ length: 75 }, () => ({
+      x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 2, v: 0.3 + Math.random() * 0.7, p: Math.random() * 6.28
+    }));
+
+    function drawBackground(t) {
+      const th = MODES[currentMode] || MODES.rain;
+      const g = bgCtx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, th.top);
+      g.addColorStop(1, th.bottom);
+      bgCtx.fillStyle = g;
+      bgCtx.fillRect(0, 0, W, H);
+
+      if (currentMode === "rain") {
+        bgCtx.strokeStyle = "rgba(125,211,252,0.28)";
+        bgCtx.lineWidth = 1.2;
+        particles.forEach(p => {
+          const px = (p.x * W + t * 35) % W;
+          const py = (p.y * H + t * 400 * p.v) % H;
+          bgCtx.beginPath(); bgCtx.moveTo(px, py); bgCtx.lineTo(px - 4, py + 16 * p.s); bgCtx.stroke();
+        });
+      } else if (currentMode === "forest") {
+        particles.forEach(p => {
+          const px = p.x * W + Math.sin(t * p.v + p.p) * 24;
+          const py = p.y * H + Math.cos(t * 0.8 * p.v + p.p) * 18;
+          bgCtx.fillStyle = `rgba(163,230,53,${0.25 + 0.6 * Math.abs(Math.sin(t * 2 + p.p))})`;
+          bgCtx.beginPath(); bgCtx.arc(px, py, p.s * 1.5, 0, Math.PI * 2); bgCtx.fill();
+        });
+      } else if (currentMode === "stars") {
+        particles.forEach(p => {
+          bgCtx.fillStyle = `rgba(255,255,255,${0.3 + 0.7 * Math.abs(Math.sin(t * 1.8 + p.p))})`;
+          bgCtx.beginPath(); bgCtx.arc(p.x * W, p.y * H * 0.75, p.s * 0.9, 0, Math.PI * 2); bgCtx.fill();
+        });
+      } else if (currentMode === "sunrise") {
+        const sg = bgCtx.createRadialGradient(W * 0.5, H * 0.45, 15, W * 0.5, H * 0.45, W * 0.65);
+        sg.addColorStop(0, "rgba(254,240,138,0.42)");
+        sg.addColorStop(1, "rgba(245,158,11,0)");
+        bgCtx.fillStyle = sg; bgCtx.fillRect(0, 0, W, H);
+      } else if (currentMode === "tram") {
+        for (let i = 0; i < 5; i++) {
+          const y = H * (0.2 + i * 0.12);
+          const x = ((t * (150 + i * 30) + i * 180) % (W + 260)) - 130;
+          bgCtx.fillStyle = "rgba(251,113,133,0.22)";
+          bgCtx.fillRect(x - 90, y, 180, 3);
+        }
+      } else if (currentMode === "pier") {
+        for (let i = 0; i < 18; i++) {
+          const y = H * 0.55 + i * 12;
+          const w = 35 + Math.sin(t * 2 + i) * 24;
+          bgCtx.fillStyle = "rgba(45,212,191,0.16)";
+          bgCtx.fillRect(W * 0.5 - w / 2 + Math.sin(t + i) * 25, y, w, 2.5);
+        }
+      }
+
+      if (sceneFlash > 0.01) {
+        bgCtx.fillStyle = `rgba(255,255,255,${sceneFlash * 0.22})`;
+        bgCtx.fillRect(0, 0, W, H);
+        sceneFlash *= 0.86;
+      }
+    }
+
+    // =========================================================
+    // 3. WEBGL İKİLİ 3D KARAKTER MOTORU (ERKEK + KIZ)
+    // =========================================================
+    const gl = glCanvas.getContext('webgl', { alpha: true, antialias: true });
+
+    const VS = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      uniform mat4 uProj;
+      uniform mat4 uModel;
+      varying vec3 vNorm;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vLocalPos = aPos;
+        vNorm = normalize(mat3(uModel) * aNorm);
+        gl_Position = uProj * wp;
+      }
+    `;
+
+    const FS = `
+      precision mediump float;
+      varying vec3 vNorm;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      uniform vec3 uColor;
+      uniform vec3 uRimColor;
+      uniform float uRoughness;
+      uniform float uAlpha;
+      uniform float uPlaid;
+      uniform float uMetallic;
+
+      void main() {
+        vec3 N = normalize(vNorm);
+        vec3 V = normalize(vec3(0.0, 0.15, 4.6) - vWorldPos);
+        vec3 L1 = normalize(vec3(1.4, 2.2, 2.6));
+        vec3 L2 = normalize(vec3(-2.0, -0.4, 1.2));
+
+        vec3 baseCol = uColor;
+        if (uPlaid > 0.5) {
+          float gx = abs(sin(vLocalPos.x * 18.0));
+          float gy = abs(sin(vLocalPos.y * 18.0));
+          float stripe = smoothstep(0.55, 0.85, gx) * 0.5 + smoothstep(0.55, 0.85, gy) * 0.5;
+          baseCol = mix(vec3(0.05, 0.08, 0.14), vec3(0.14, 0.38, 0.68), stripe);
+        }
+
+        float diff1 = max(dot(N, L1), 0.0);
+        float diff2 = max(dot(N, L2), 0.0) * 0.35;
+        vec3 H1 = normalize(L1 + V);
+        float shin = mix(48.0, 8.0, uRoughness);
+        float spec = pow(max(dot(N, H1), 0.0), shin) * (uMetallic > 0.5 ? 0.8 : 0.2);
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+
+        vec3 lit = baseCol * 0.38 + baseCol * (diff1 * 0.78 + diff2) + vec3(1.0) * spec + uRimColor * rim * 0.7;
+        gl_FragColor = vec4(lit, uAlpha);
+      }
+    `;
+
+    function mkSh(t, s) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, mkSh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, mkSh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const loc = {
+      aPos: gl.getAttribLocation(prog, 'aPos'),
+      aNorm: gl.getAttribLocation(prog, 'aNorm'),
+      uProj: gl.getUniformLocation(prog, 'uProj'),
+      uModel: gl.getUniformLocation(prog, 'uModel'),
+      uColor: gl.getUniformLocation(prog, 'uColor'),
+      uRimColor: gl.getUniformLocation(prog, 'uRimColor'),
+      uRoughness: gl.getUniformLocation(prog, 'uRoughness'),
+      uAlpha: gl.getUniformLocation(prog, 'uAlpha'),
+      uPlaid: gl.getUniformLocation(prog, 'uPlaid'),
+      uMetallic: gl.getUniformLocation(prog, 'uMetallic')
+    };
+
+    function mPersp(fov, asp, n, f) {
+      const k = 1 / Math.tan(fov / 2), nf = 1 / (n - f);
+      return new Float32Array([k / asp,0,0,0, 0,k,0,0, 0,0,(f+n)*nf,-1, 0,0,2*f*n*nf,0]);
+    }
+    function mMul(a, b) {
+      const o = new Float32Array(16);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+        o[j*4+i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
+      return o;
+    }
+    const mTr = (x,y,z) => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+    const mRX = a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); };
+    const mRY = a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); };
+    const mRZ = a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); };
+    const mSc = (x,y,z) => new Float32Array([x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1]);
+
+    function upload(pos, norm, idx) {
+      const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+      const nbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+      const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+      return { vbo, nbo, ibo, count: idx.length };
+    }
+
+    function mkEll(rx, ry, rz, lat=18, lon=24, tap=0) {
+      const p=[], n=[], ix=[];
+      for (let i=0;i<=lat;i++) {
+        const th=i*Math.PI/lat, st=Math.sin(th), ct=Math.cos(th);
+        for (let j=0;j<=lon;j++) {
+          const ph=j*2*Math.PI/lon, sp=Math.sin(ph), cp=Math.cos(ph);
+          const x0=cp*st, y0=ct, z0=sp*st, t=y0<0?(1+y0*tap):1;
+          p.push(x0*rx*t, y0*ry, z0*rz*t);
+          const nx=x0/(rx*t), ny=y0/ry, nz=z0/(rz*t), l=Math.hypot(nx,ny,nz)||1;
+          n.push(nx/l, ny/l, nz/l);
+        }
+      }
+      for (let i=0;i<lat;i++) for (let j=0;j<lon;j++) {
+        const a=i*(lon+1)+j, b=a+lon+1; ix.push(a,b,a+1,b,b+1,a+1);
+      }
+      return upload(p,n,ix);
+    }
+
+    function mkTor(R, r, uS=24, vS=10) {
+      const p=[], n=[], ix=[];
+      for (let i=0;i<=uS;i++) {
+        const u=i/uS*Math.PI*2, cu=Math.cos(u), su=Math.sin(u);
+        for (let j=0;j<=vS;j++) {
+          const v=j/vS*Math.PI*2, cv=Math.cos(v), sv=Math.sin(v);
+          p.push((R+r*cv)*cu, (R+r*cv)*su, r*sv); n.push(cv*cu, cv*su, sv);
+        }
+      }
+      for (let i=0;i<uS;i++) for (let j=0;j<vS;j++) {
+        const a=i*(vS+1)+j, b=a+vS+1; ix.push(a,b,a+1,b,b+1,a+1);
+      }
+      return upload(p,n,ix);
+    }
+
+    function mkCyl(rt, rb, h, s=16) {
+      const p=[], n=[], ix=[];
+      for (let i=0;i<=1;i++) {
+        const y=(i===0?-0.5:0.5)*h, r=i===0?rb:rt;
+        for (let j=0;j<=s;j++) {
+          const a=j/s*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a);
+          p.push(r*ca,y,r*sa); n.push(ca,0,sa);
+        }
+      }
+      for (let j=0;j<s;j++) { const a=j, b=j+s+1; ix.push(a,b,a+1,b,b+1,a+1); }
+      return upload(p,n,ix);
+    }
+
+    const M = {
+      headM: mkEll(0.45, 0.56, 0.46, 20, 26, 0.22),
+      headF: mkEll(0.42, 0.53, 0.44, 20, 26, 0.28),
+      hairTopM: mkEll(0.48, 0.34, 0.48, 16, 22, 0),
+      hairFrontM: mkEll(0.34, 0.15, 0.22, 12, 16, 0),
+      hairTopF: mkEll(0.46, 0.34, 0.48, 16, 22, 0),
+      hairBackF: mkEll(0.48, 0.62, 0.34, 16, 20, 0),
+      hairSideF: mkEll(0.14, 0.50, 0.18, 12, 16, 0),
+      beard: mkEll(0.43, 0.34, 0.44, 16, 22, 0.25),
+      mustache: mkEll(0.17, 0.05, 0.08, 10, 14, 0),
+      ear: mkEll(0.075, 0.12, 0.055, 10, 12, 0),
+      nose: mkEll(0.06, 0.11, 0.085, 10, 14, 0),
+      eyeW: mkEll(0.074, 0.052, 0.048, 10, 14, 0),
+      pupil: mkEll(0.034, 0.036, 0.028, 10, 12, 0),
+      brow: mkEll(0.105, 0.023, 0.032, 8, 10, 0),
+      mouth: mkEll(0.095, 0.030, 0.045, 10, 12, 0),
+      frame: mkTor(0.14, 0.011, 24, 8),
+      lens: mkEll(0.132, 0.132, 0.01, 12, 16, 0),
+      bridge: mkCyl(0.011, 0.011, 0.08, 8),
+      neck: mkCyl(0.16, 0.19, 0.36, 16),
+      shirt: mkEll(0.80, 0.58, 0.38, 18, 24, 0),
+      sweaterF: mkEll(0.70, 0.54, 0.34, 18, 24, 0),
+      tee: mkEll(0.34, 0.35, 0.32, 14, 18, 0)
+    };
+
+    function drawM(mesh, mat, col, o={}) {
+      gl.uniformMatrix4fv(loc.uModel, false, mat);
+      gl.uniform3fv(loc.uColor, col);
+      gl.uniform1f(loc.uRoughness, o.rough ?? 0.65);
+      gl.uniform1f(loc.uAlpha, o.alpha ?? 1.0);
+      gl.uniform1f(loc.uPlaid, o.plaid ? 1.0 : 0.0);
+      gl.uniform1f(loc.uMetallic, o.metal ? 1.0 : 0.0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
+      gl.enableVertexAttribArray(loc.aPos);
+      gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nbo);
+      gl.enableVertexAttribArray(loc.aNorm);
+      gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    function drawMale(root, t, talk, blink) {
+      const SKIN=[0.85,0.67,0.56], HAIR=[0.09,0.07,0.06], METAL=[0.22,0.24,0.28];
+      drawM(M.shirt, mMul(root, mTr(0,-0.88,-0.04)), [0.15,0.35,0.65], {plaid:true, rough:0.85});
+      drawM(M.tee, mMul(root, mTr(0,-0.74,0.06)), [0.06,0.06,0.08], {rough:0.9});
+      drawM(M.neck, mMul(root, mTr(0,-0.38,0)), SKIN);
+
+      const hr = mMul(root, mTr(0, 0.16 + Math.sin(t*2)*0.015, 0.02));
+      drawM(M.headM, hr, SKIN, {rough:0.58});
+      drawM(M.ear, mMul(hr, mTr(-0.43,-0.02,-0.03)), SKIN);
+      drawM(M.ear, mMul(hr, mTr(0.43,-0.02,-0.03)), SKIN);
+      drawM(M.hairTopM, mMul(hr, mTr(0,0.27,-0.03)), HAIR, {rough:0.82});
+      drawM(M.hairFrontM, mMul(hr, mMul(mTr(0.05,0.41,0.24), mRZ(-0.18))), HAIR, {rough:0.8});
+      drawM(M.beard, mMul(hr, mTr(0,-0.23,0.05)), HAIR, {rough:0.92});
+      drawM(M.mustache, mMul(hr, mTr(0,-0.14,0.43)), HAIR, {rough:0.9});
+      drawM(M.nose, mMul(hr, mMul(mTr(0,-0.02,0.45), mRX(-0.22))), [0.81,0.61,0.50], {rough:0.55});
+      drawM(M.brow, mMul(hr, mMul(mTr(-0.16,0.16,0.41), mRZ(0.08))), HAIR);
+      drawM(M.brow, mMul(hr, mMul(mTr(0.16,0.16,0.41), mRZ(-0.08))), HAIR);
+
+      const eSc = mSc(1, blink, 1);
+      drawM(M.eyeW, mMul(hr, mMul(mTr(-0.15,0.08,0.41), eSc)), [0.95,0.95,0.96], {rough:0.25});
+      drawM(M.eyeW, mMul(hr, mMul(mTr(0.15,0.08,0.41), eSc)), [0.95,0.95,0.96], {rough:0.25});
+      drawM(M.pupil, mMul(hr, mMul(mTr(-0.15,0.08,0.445), eSc)), [0.14,0.09,0.07], {rough:0.15});
+      drawM(M.pupil, mMul(hr, mMul(mTr(0.15,0.08,0.445), eSc)), [0.14,0.09,0.07], {rough:0.15});
+
+      drawM(M.mouth, mMul(hr, mMul(mTr(0,-0.22,0.43), mSc(1, 1 + talk*1.4, 1))), [0.58,0.28,0.27], {rough:0.45});
+
+      drawM(M.frame, mMul(hr, mTr(-0.17,0.07,0.50)), METAL, {rough:0.2, metal:true});
+      drawM(M.frame, mMul(hr, mTr(0.17,0.07,0.50)), METAL, {rough:0.2, metal:true});
+      drawM(M.bridge, mMul(hr, mMul(mTr(0,0.09,0.50), mRZ(Math.PI/2))), METAL, {rough:0.2, metal:true});
+
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      drawM(M.lens, mMul(hr, mTr(-0.17,0.07,0.50)), [0.75,0.88,1.0], {rough:0.05, metal:true, alpha:0.22});
+      drawM(M.lens, mMul(hr, mTr(0.17,0.07,0.50)), [0.75,0.88,1.0], {rough:0.05, metal:true, alpha:0.22});
+      gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+
+    function drawFemale(root, t, talk, blink) {
+      const SKIN=[0.90,0.74,0.65], HAIR=[0.22,0.12,0.08], SWEATER=[0.62,0.18,0.26];
+      drawM(M.sweaterF, mMul(root, mTr(0,-0.84,-0.03)), SWEATER, {rough:0.88});
+      drawM(M.neck, mMul(root, mMul(mTr(0,-0.36,0), mSc(0.82,1,0.82))), SKIN);
+
+      const hr = mMul(root, mTr(0, 0.14 + Math.sin(t*2.2 + 1.0)*0.015, 0.02));
+      drawM(M.headF, hr, SKIN, {rough:0.55});
+
+      // Uzun 3D Saçlar (Üst, Arka, Sağ/Sol Tutamlar)
+      drawM(M.hairTopF, mMul(hr, mTr(0,0.26,-0.04)), HAIR, {rough:0.75});
+      drawM(M.hairBackF, mMul(hr, mTr(0,-0.10,-0.25)), HAIR, {rough:0.78});
+      drawM(M.hairSideF, mMul(hr, mMul(mTr(-0.36,-0.16,0.04), mRZ(0.12))), HAIR, {rough:0.76});
+      drawM(M.hairSideF, mMul(hr, mMul(mTr(0.36,-0.16,0.04), mRZ(-0.12))), HAIR, {rough:0.76});
+
+      drawM(M.nose, mMul(hr, mMul(mTr(0,-0.02,0.43), mSc(0.8,0.85,0.85))), [0.87,0.68,0.58], {rough:0.52});
+      drawM(M.brow, mMul(hr, mMul(mTr(-0.15,0.15,0.39), mMul(mRZ(0.10), mSc(0.85,0.8,0.8)))), HAIR);
+      drawM(M.brow, mMul(hr, mMul(mTr(0.15,0.15,0.39), mMul(mRZ(-0.10), mSc(0.85,0.8,0.8)))), HAIR);
+
+      const eSc = mSc(1, blink, 1);
+      drawM(M.eyeW, mMul(hr, mMul(mTr(-0.14,0.07,0.39), eSc)), [0.96,0.96,0.97], {rough:0.22});
+      drawM(M.eyeW, mMul(hr, mMul(mTr(0.14,0.07,0.39), eSc)), [0.96,0.96,0.97], {rough:0.22});
+      drawM(M.pupil, mMul(hr, mMul(mTr(-0.14,0.07,0.425), eSc)), [0.18,0.28,0.22], {rough:0.15});
+      drawM(M.pupil, mMul(hr, mMul(mTr(0.14,0.07,0.425), eSc)), [0.18,0.28,0.22], {rough:0.15});
+
+      drawM(M.mouth, mMul(hr, mMul(mTr(0,-0.20,0.41), mSc(0.9, 1 + talk*1.3, 1))), [0.76,0.32,0.36], {rough:0.4});
+    }
+
+    let rotY = 0.08, rotX = 0.04, targetRotY = 0.08, targetRotX = 0.04;
+    let pointerDown = false, startX = 0, startY = 0;
+    let talkMe = 0, talkHer = 0;
+    let activeSpeaker = "both";
+
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target.closest('#dialogue-card')) return;
+      pointerDown = true; startX = e.clientX; startY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!pointerDown) return;
+      targetRotY += (e.clientX - startX) * 0.01;
+      targetRotX = Math.max(-0.5, Math.min(0.5, targetRotX + (e.clientY - startY) * 0.008));
+      startX = e.clientX; startY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { pointerDown = false; });
+
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      bgCanvas.width = W * dpr; bgCanvas.height = H * dpr;
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      glCanvas.width = W * dpr; glCanvas.height = H * dpr;
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    }
+
+    function render3D(t) {
+      gl.clearColor(0,0,0,0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+
+      rotY += (targetRotY - rotY) * 0.14;
+      rotX += (targetRotX - rotX) * 0.14;
+      if (talkMe > 0.01) talkMe *= 0.88;
+      if (talkHer > 0.01) talkHer *= 0.88;
+
+      const th = MODES[currentMode] || MODES.rain;
+      gl.uniformMatrix4fv(loc.uProj, false, mPersp(0.66, W / H, 0.1, 30));
+      gl.uniform3fv(loc.uRimColor, th.rim);
+
+      const blinkM = Math.sin(t * 0.9) > 0.96 ? 0.15 : 1.0;
+      const blinkF = Math.sin(t * 1.1 + 2.0) > 0.96 ? 0.15 : 1.0;
+      const yOff = W < 640 ? 0.42 : 0.28;
+      const zDist = W < 640 ? -5.3 : -4.6;
+
+      if (activeSpeaker === "me") {
+        const root = mMul(mTr(0, yOff, zDist + 0.6), mMul(mRY(rotY), mRX(rotX)));
+        drawMale(root, t, talkMe, blinkM);
+      } else if (activeSpeaker === "her") {
+        const root = mMul(mTr(0, yOff, zDist + 0.6), mMul(mRY(rotY), mRX(rotX)));
+        drawFemale(root, t, talkHer, blinkF);
+      } else {
+        // İkili diyalog sahnesi: yan yana ve birbirine hafif dönük
+        const sceneRoot = mMul(mTr(0, yOff, zDist), mMul(mRY(rotY), mRX(rotX)));
+        const maleRoot = mMul(sceneRoot, mMul(mTr(-0.68, 0, 0), mRY(0.22)));
+        const femRoot  = mMul(sceneRoot, mMul(mTr(0.68, 0, 0), mRY(-0.22)));
+        drawMale(maleRoot, t, talkMe, blinkM);
+        drawFemale(femRoot, t, talkHer, blinkF);
+      }
+    }
+
+    // =========================================================
+    // 4. OYUN MANTIGI & 50. BÖLÜM İYİ / KÖTÜ SON
+    // =========================================================
+    function updateStatsUI() {
+      bond = Math.max(0, Math.min(100, bond));
+      peace = Math.max(0, Math.min(100, peace));
+      bondVal.textContent = bond + "%";
+      peaceVal.textContent = peace + "%";
+      bondBar.style.width = bond + "%";
+      peaceBar.style.width = peace + "%";
+    }
+
+    function showDelta(db, dp) {
+      const parts = [];
+      if (db !== 0) parts.push(`<span class="${db>0?'text-rose-300':'text-rose-500'}">${db>0?'+':''}${db} ❤️ Bağ</span>`);
+      if (dp !== 0) parts.push(`<span class="${dp>0?'text-amber-300':'text-amber-500'}">${dp>0?'+':''}${dp} ⚡ Huzur</span>`);
+      deltaToast.innerHTML = `<div class="delta-anim flex justify-center gap-3">${parts.join(' ')}</div>`;
+    }
+
+    function typeText(txt, speaker, onDone) {
+      if (typingTimer) clearInterval(typingTimer);
+      storyText.textContent = "";
+      isTyping = true;
+      let i = 0;
+      typingTimer = setInterval(() => {
+        i += 3;
+        storyText.textContent = txt.slice(0, i);
+        if (speaker === "me") talkMe = 0.8;
+        else if (speaker === "her") talkHer = 0.8;
+        else { talkMe = 0.5; talkHer = 0.5; }
+        if (i >= txt.length) {
+          clearInterval(typingTimer);
+          isTyping = false;
+          if (onDone) onDone();
+        }
+      }, 20);
+    }
+
+    storyText.addEventListener('click', () => {
+      if (!isTyping) return;
+      clearInterval(typingTimer);
+      isTyping = false;
+      const lvl = RAW_LEVELS[levelIdx];
+      if (!waitingContinue && lvl && !lvl.isFinal) {
+        storyText.textContent = lvl.text;
+      }
+    });
+
+    function renderLevel() {
+      waitingContinue = false;
+      const lvl = RAW_LEVELS[levelIdx];
+      currentMode = lvl.mode;
+      sceneFlash = 1;
+      activeSpeaker = lvl.speaker;
+
+      levelBadge.textContent = `Seviye ${levelIdx + 1} / 50`;
+      sceneLabel.textContent = lvl.scene;
+
+      if (lvl.speaker === "her") {
+        speakerPill.textContent = "Defne";
+        speakerPill.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/30";
+      } else if (lvl.speaker === "both") {
+        speakerPill.textContent = "İkiniz";
+        speakerPill.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30";
+      } else {
+        speakerPill.textContent = "Sen";
+        speakerPill.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30";
+      }
+
+      dialogueCard.classList.remove('pop-in');
+      void dialogueCard.offsetWidth;
+      dialogueCard.classList.add('pop-in');
+
+      choicesBox.innerHTML = "";
+
+      if (lvl.isFinal) {
+        const isGood = bond >= 60 && peace >= 45;
+        speakerPill.textContent = isGood ? "🏆 İYİ SON" : "💔 KÖTÜ SON";
+        speakerPill.className = isGood
+          ? "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-300 border border-emerald-400/40"
+          : "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/25 text-red-300 border border-red-400/40";
+
+        const finalTxt = isGood
+          ? `Fırtınadan Sonra Güneş! 50 zorlu bölümü el ele atlattınız (%${bond} Bağ, %${peace} Huzur). Parasızlıkta, mesafede ve krizlerde birbirinizden vazgeçmediniz. Defne gülümseyerek elini tutuyor: "En güzel hikayemiz şimdi başlıyor."`
+          : `Sessiz Veda... 50 bölüm boyunca biriken kırgınlıklar, ihmal edilen anlar ve yorgunluk ağır bastı (%${bond} Bağ, %${peace} Huzur). Defne gözleri dolu bir şekilde arkasına bakmadan uzaklaşıyor. Belki başka bir zamanda, daha hazır olduğunda...`;
+
+        typeText(finalTxt, "both", () => {
+          choicesBox.innerHTML = `
+            <button type="button" onclick="restartGame()" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-white text-black hover:opacity-90 active:scale-98 transition">
+              Tekrar Oyna (Farklı Seçimler Dene)
+            </button>
+          `;
+        });
+        return;
+      }
+
+      typeText(lvl.text, lvl.speaker);
+
+      [lvl.c1, lvl.c2].forEach((choice) => {
+        const btn = document.createElement('button');
+        btn.type = "button";
+        btn.className = "w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm bg-white/10 hover:bg-white/20 border border-white/15 active:scale-[0.98] transition";
+        btn.textContent = choice.label;
+        btn.addEventListener('click', () => pickChoice(choice));
+        choicesBox.appendChild(btn);
+      });
+    }
+
+    function pickChoice(choice) {
+      if (waitingContinue) return;
+      waitingContinue = true;
+      bond += choice.bond;
+      peace += choice.peace;
+      updateStatsUI();
+      showDelta(choice.bond, choice.peace);
+
+      choicesBox.innerHTML = "";
+      typeText(choice.reply, activeSpeaker, () => {
+        const nextBtn = document.createElement('button');
+        nextBtn.type = "button";
+        nextBtn.className = "w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-white text-black hover:opacity-90 active:scale-[0.98] transition";
+        nextBtn.textContent = levelIdx < 48 ? `Sonraki Seviye (${levelIdx + 2} / 50) →` : "Büyük Finale Geç →";
+        nextBtn.addEventListener('click', () => {
+          levelIdx++;
+          renderLevel();
+        });
+        choicesBox.appendChild(nextBtn);
+      });
+    }
+
+    function restartGame() {
+      levelIdx = 0;
+      bond = 60;
+      peace = 60;
+      updateStatsUI();
+      renderLevel();
+    }
+
+    restartBtn.addEventListener('click', restartGame);
+
+    resize();
+    window.addEventListener('resize', resize);
+    updateStatsUI();
+    renderLevel();
+
+    function loop(now) {
+      const t = now * 0.001;
+      drawBackground(t);
+      render3D(t);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
